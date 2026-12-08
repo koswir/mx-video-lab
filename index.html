@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MX feedback — emulator pętli miksera</title>
+<meta name="claude:search" content="Emulator analogowego video feedbacku z pętli miksera wideo w stylu lat 90. Obraz z wyjścia wraca na wejście, a suwaki zmieniają wzmocnienie, fazę koloru, przesunięcie, mozaikę i paint. Czarny ekran z obrazem 4:3 i panelem suwaków z prawej, sterowanie także przez MIDI. Podobne do efektów video feedback i VJ visuals.">
+<style>
+  :root { color-scheme: dark; }
+  body { margin:0; background:#000; color:#ddd; font:12px/1.3 system-ui, sans-serif; display:flex; height:100vh; overflow:hidden; }
+  #view { flex:1; display:flex; align-items:center; justify-content:center; background:#000; }
+  canvas { width:100%; max-height:100vh; aspect-ratio:4/3; object-fit:contain; image-rendering:auto; }
+  #ui { width:300px; overflow-y:auto; padding:10px 12px; background:#111; border-left:1px solid #222; }
+  h1 { font-size:13px; margin:0 0 8px; }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#888; margin:14px 0 4px; }
+  .row { display:grid; grid-template-columns:96px 1fr 38px 18px; gap:4px; align-items:center; margin:3px 0; }
+  .row input[type=range] { width:100%; }
+  .row span { text-align:right; font-variant-numeric:tabular-nums; color:#aaa; }
+  .learn { all:unset; cursor:pointer; color:#666; text-align:center; font-size:10px; }
+  .learn.on { color:#f80; } .learn.mapped { color:#4c8; }
+  select, button { background:#222; color:#ddd; border:1px solid #333; border-radius:3px; padding:3px 6px; font:inherit; }
+  button { cursor:pointer; margin:2px 2px 2px 0; }
+  .note { color:#777; font-size:11px; margin-top:10px; }
+</style>
+</head>
+<body>
+<div id="view"><canvas id="c" width="720" height="576"></canvas></div>
+<div id="ui">
+  <h1>MX feedback — pętla PROGRAM OUT → SOURCE</h1>
+  <div>
+    <select id="src"><option value="gen">Wejście: generator</option><option value="black">Wejście: czarne</option></select>
+    <button id="cam">Kamera / grabber…</button>
+    <label style="display:inline-block;margin-top:4px">Plik wideo: <input type="file" id="file" accept="video/*" style="width:180px"></label>
+  </div>
+  <div>
+    <button id="reset">Wyczyść pętlę</button>
+    <button id="rand">Losuj</button>
+    <button id="full">Pełny ekran</button>
+  </div>
+  <div id="sliders"></div>
+  <div>
+    <button id="save">Zapisz preset</button><button id="load">Wczytaj</button>
+  </div>
+  <div class="note">
+    Kropka przy suwaku = MIDI learn: kliknij, potem rusz gałką w kontrolerze.<br>
+    Skróty: <b>F</b> pełny ekran, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel.
+  </div>
+  <div class="note" id="midi">MIDI: …</div>
+</div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- parametry
+// Każdy parametr odpowiada czemuś fizycznemu w pętli miksera.
+const P = [
+  // [klucz, etykieta, min, max, domyślna, krok, grupa]
+  ["fb",     "Feedback (dźwignia)", 0, 1,   .92, .001, "Mikser"],
+  ["mode",   "Tryb 0mix 1key 2wipe",0, 2,   0,   1,    "Mikser"],
+  ["keyLo",  "Key level LOWER",     0, 1,   .35, .001, "Mikser"],
+  ["keyHi",  "Key level UPPER",     0, 1,   .55, .001, "Mikser"],
+  ["wipe",   "Wipe (koło)",         0, 1,   .5,  .001, "Mikser"],
+  ["joyX",   "Joystick X",         -1, 1,   0,   .001, "Mikser"],
+  ["joyY",   "Joystick Y",         -1, 1,   0,   .001, "Mikser"],
+  ["gain",   "Wzmocnienie Y",       .8, 1.25,1.03,.001,"Tor analogowy"],
+  ["lift",   "Lift / czerń",       -.08,.08, -.01, .001, "Tor analogowy"],
+  ["sat",    "Nasycenie (pętla)",   .5, 1.6, 1.06,.001, "Tor analogowy"],
+  ["hue",    "Faza / hue [°/klatkę]",-20,20, 3,   .1,  "Tor analogowy"],
+  ["sharp",  "Peaking / ostrość",   0, 1.5, .35, .01,  "Tor analogowy"],
+  ["cdel",   "Opóźn. chromy [px]", -6, 6,   1.5, .1,   "Tor analogowy"],
+  ["noise",  "Szum",                0, .05, .006,.001, "Tor analogowy"],
+  ["dx",     "Przesunięcie H [px]",-8, 8,   .6,  .05,  "Geometria (timing)"],
+  ["dy",     "Przesunięcie V [linie]",-6,6, 0,   .05,  "Geometria (timing)"],
+  ["zoom",   "Skala",               .9, 1.1, 1.0, .0005,"Geometria (timing)"],
+  ["rot",    "Obrót [°] (kamera)", -5, 5,   0,   .01,  "Geometria (timing)"],
+  ["digi",   "Tor VIDEO1 cyfrowy",  0, 1,   1,   1,    "Cyfrowy VIDEO1 (MX10)"],
+  ["paint",  "Paint [bity]",        1, 8,   8,   1,    "Cyfrowy VIDEO1 (MX10)"],
+  ["mosaic", "Mosaic [px, 0=off]",  0, 32,  0,   1,    "Cyfrowy VIDEO1 (MX10)"],
+  ["nega",   "Nega",                0, 1,   0,   1,    "Cyfrowy VIDEO1 (MX10)"],
+  ["delay",  "Opóźnienie [klatki]", 1, 4,   1,   1,    "Cyfrowy VIDEO1 (MX10)"],
+  ["strobe", "Strobe [co N klatek]",1, 25,  1,   1,    "Cyfrowy VIDEO1 (MX10)"],
+];
+const V = {}; P.forEach(p => V[p[0]] = p[4]);
+let freeze = false;
+
+// ---------------------------------------------------------------- UI
+const sl = document.getElementById("sliders"), inputs = {};
+let grp = "";
+for (const [k, lab, mn, mx, d, st, g] of P) {
+  if (g !== grp) { grp = g; sl.insertAdjacentHTML("beforeend", `<h2>${g}</h2>`); }
+  const row = document.createElement("div"); row.className = "row";
+  row.innerHTML = `<label>${lab}</label><input type=range min=${mn} max=${mx} step=${st} value=${d}><span></span><button class=learn title="MIDI learn">●</button>`;
+  const inp = row.querySelector("input"), out = row.querySelector("span");
+  const upd = () => { V[k] = +inp.value; out.textContent = (+inp.value).toFixed(st >= 1 ? 0 : st >= .1 ? 1 : 2); };
+  inp.oninput = upd; upd();
+  row.querySelector(".learn").onclick = e => startLearn(k, e.target);
+  inputs[k] = { inp, upd, mn, mx, st, btn: row.querySelector(".learn") };
+  sl.appendChild(row);
+}
+function setParam(k, v) { const s = inputs[k]; s.inp.value = v; s.upd(); }
+
+// ---------------------------------------------------------------- MIDI (Web MIDI)
+const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
+let learning = null; let ccMap = {}; try { ccMap = JSON.parse(store.get("mxfbMidi") || "{}"); } catch(e){}
+function startLearn(k, btn) {
+  document.querySelectorAll(".learn.on").forEach(b => b.classList.remove("on"));
+  learning = learning === k ? null : k; if (learning) btn.classList.add("on");
+}
+function refreshMidiMarks() {
+  for (const k in inputs) inputs[k].btn.classList.toggle("mapped", Object.values(ccMap).includes(k));
+}
+refreshMidiMarks();
+if (navigator.requestMIDIAccess) {
+  Promise.resolve().then(() => navigator.requestMIDIAccess()).then(acc => {
+    const hook = () => { let n = 0; acc.inputs.forEach(i => { i.onmidimessage = onMidi; n++; });
+      document.getElementById("midi").textContent = `MIDI: ${n} wejść`; };
+    hook(); acc.onstatechange = hook;
+  }, () => document.getElementById("midi").textContent = "MIDI: brak dostępu");
+} else document.getElementById("midi").textContent = "MIDI: przeglądarka nie wspiera (użyj Chrome)";
+function onMidi(m) {
+  const [st, d1, d2] = m.data; if ((st & 0xF0) !== 0xB0) return;
+  const id = `${st & 15}:${d1}`;
+  if (learning) { for (const x in ccMap) if (ccMap[x] === learning) delete ccMap[x];
+    ccMap[id] = learning; store.set("mxfbMidi", JSON.stringify(ccMap));
+    inputs[learning].btn.classList.remove("on"); learning = null; refreshMidiMarks(); }
+  const k = ccMap[id]; if (!k) return;
+  const s = inputs[k]; let v = s.mn + (s.mx - s.mn) * d2 / 127;
+  if (s.st >= 1) v = Math.round(v); setParam(k, v);
+}
+
+// ---------------------------------------------------------------- WebGL2
+const cv = document.getElementById("c");
+const gl = cv.getContext("webgl2", { preserveDrawingBuffer: true });
+if (!gl) document.body.innerHTML = "<p style='padding:2em'>Wymagany WebGL2.</p>";
+const W = 720, H = 576, RING = 5;
+
+const VS = `#version 300 es
+in vec2 p; out vec2 uv; void main(){ uv = p*.5+.5; gl_Position = vec4(p,0,1); }`;
+
+// Jedna klatka pętli: obraz z wyjścia (opóźniony) przechodzi przez tor
+// wejściowy miksera, potem jest miksowany z wejściem "na żywo".
+const FS = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o;
+uniform sampler2D uLoop, uLive;
+uniform vec2 res;
+uniform float fb, mode, keyLo, keyHi, wipe, joyX, joyY;
+uniform float gain, lift, sat, hue, sharp, cdel, noise;
+uniform float dx, dy, zoom, rot, digi, paint, mosaic, nega, t;
+
+const mat3 toYUV = mat3(.299,-.14713,.615, .587,-.28886,-.51499, .114,.436,-.10001);
+const mat3 toRGB = mat3(1.,1.,1., 0.,-.39465,2.03211, 1.13983,-.58060,0.);
+float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + t*.7) * 43758.5453); }
+
+vec2 geom(vec2 q){                         // timing: przesunięcie, skala, obrót
+  vec2 c = q - .5; c.x *= res.x/res.y;
+  float a = radians(rot); c = mat2(cos(a),-sin(a),sin(a),cos(a)) * c / zoom;
+  c.x /= res.x/res.y; return c + .5 - vec2(dx/res.x, dy/res.y);
+}
+vec3 yuvAt(vec2 q){ return toYUV * texture(uLoop, q).rgb; }
+
+void main(){
+  vec2 q = geom(uv);
+  if (mosaic > .5) { vec2 b = mosaic / res; q = (floor(q/b)+.5)*b; }
+  float px = 1./res.x;
+  // --- luminancja: w torze cyfrowym 512 próbek/linię, plus peaking (ostrzenie)
+  float lstep = digi > .5 ? 1./512. : px;
+  float y0 = yuvAt(q).x, yl = yuvAt(q-vec2(lstep,0)).x, yr = yuvAt(q+vec2(lstep,0)).x;
+  float Y = y0 + sharp*(y0 - .5*(yl+yr));
+  // --- chrominancja: 128 próbek/linię w torze cyfrowym (~1.3 MHz analogowo), z opóźnieniem
+  float cw = digi > .5 ? 1./128. : 1./180.;
+  vec2 C = vec2(0); for (int i=-3;i<=3;i++) C += yuvAt(q + vec2(cdel*px + float(i)*cw/7., 0)).yz;
+  C /= 7.;
+  // --- błąd fazy PAL / hue, nasycenie, wzmocnienie, lift
+  float a = radians(hue); C = mat2(cos(a),sin(a),-sin(a),cos(a)) * C * sat;
+  Y = Y*gain + lift;
+  if (digi > .5) {                        // kwantyzacja 8 bit / paint 1..8 bit
+    float lv = exp2(paint) - 1.;
+    Y = floor(clamp(Y,0.,1.)*lv+.5)/lv; C = floor(C*lv+.5)/lv;
+  }
+  if (nega > .5) { Y = 1.-Y; C = -C; }
+  vec3 loop = clamp(toRGB * vec3(clamp(Y,0.,1.05), C), 0., 1.);
+  if (q.x<0.||q.x>1.||q.y<0.||q.y>1.) loop = vec3(0);   // poza rastrem = czerń
+
+  vec3 live = texture(uLive, vec2(uv.x, 1.-uv.y)).rgb;
+  vec3 outc;
+  if (mode < .5) outc = mix(live, loop, fb);                         // MIX
+  else if (mode < 1.5) {                                              // luma key (superimpose)
+    float k = smoothstep(keyLo, max(keyHi, keyLo+.001), dot(live, vec3(.299,.587,.114)));
+    outc = mix(loop*fb, live, k);
+  } else {                                                            // wipe koło + joystick
+    vec2 c = (uv - .5 - vec2(joyX, joyY)*.5); c.x *= res.x/res.y;
+    float m = smoothstep(wipe*.9, wipe*.9+.004, length(c));
+    outc = mix(loop*fb, live, m);
+  }
+  outc += (hash(uv*res) - .5) * noise;
+  o = vec4(clamp(outc,0.,1.), 1.);
+}`;
+
+const FS_SHOW = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o; uniform sampler2D tex;
+void main(){ o = texture(tex, uv); }`;
+
+function prog(vs, fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(s);
+    gl.attachShader(p, s);
+  }
+  gl.bindAttribLocation(p, 0, "p"); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p);
+  return p;
+}
+const pLoop = prog(VS, FS), pShow = prog(VS, FS_SHOW);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+function tex(w, h) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); // 8 bit, jak w mikserze
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+const ring = [], fbos = [];
+for (let i = 0; i < RING; i++) {
+  ring.push(tex(W, H)); const f = gl.createFramebuffer(); fbos.push(f);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ring[i], 0);
+}
+function clearLoop() { for (const f of fbos) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT); } }
+clearLoop();
+const liveTex = tex(W, H);
+const U = {}; for (const n of ["uLoop","uLive","res","t",...P.map(p => p[0])]) U[n] = gl.getUniformLocation(pLoop, n);
+
+// ---------------------------------------------------------------- wejście na żywo
+const gen = document.createElement("canvas"); gen.width = W; gen.height = H;
+const g2 = gen.getContext("2d");
+function drawGen(t) {                     // proste źródło: ruchome kształty i pasek
+  g2.fillStyle = "#000"; g2.fillRect(0, 0, W, H);
+  g2.fillStyle = `hsl(${(t*20)%360},90%,55%)`;
+  g2.beginPath(); g2.arc(W/2 + Math.sin(t*.7)*180, H/2 + Math.cos(t*.53)*120, 46, 0, 7); g2.fill();
+  g2.fillStyle = "#fff"; g2.fillRect(W/2 + Math.sin(t*.31)*260 - 6, 90, 12, H - 180);
+  g2.fillStyle = "#28f"; g2.save(); g2.translate(W/2, H/2); g2.rotate(t*.4);
+  g2.fillRect(-140, -10, 280, 20); g2.restore();
+}
+const video = document.createElement("video"); video.muted = true; video.playsInline = true;
+let camOn = false;
+document.getElementById("cam").onclick = async () => {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { width: 720, height: 576 } });
+    video.srcObject = s; await video.play(); camOn = true;
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
+    const sel = document.getElementById("src");
+    sel.querySelectorAll("option[data-dev]").forEach(o => o.remove());
+    devs.forEach(d => sel.insertAdjacentHTML("beforeend", `<option data-dev value="${d.deviceId}">Wejście: ${d.label || "kamera"}</option>`));
+    sel.value = devs.length ? devs[0].deviceId : "gen";
+  } catch (e) { document.getElementById("midi").textContent = "Kamera zablokowana (" + e.name + "). Na claude.ai użyj pliku wideo albo otwórz HTML lokalnie."; }
+};
+document.getElementById("src").onchange = async e => {
+  const v = e.target.value;
+  if (v !== "gen" && v !== "black" && v !== "file") {
+    video.srcObject?.getTracks().forEach(t => t.stop());
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: v }, width: 720, height: 576 } });
+    await video.play(); camOn = true;
+  }
+};
+
+// ---------------------------------------------------------------- pętla klatek
+let frame = 0, head = 0, t0 = performance.now();
+function step() {
+  const t = (performance.now() - t0) / 1000;
+  const src = document.getElementById("src").value;
+  gl.bindTexture(gl.TEXTURE_2D, liveTex);
+  if (src === "gen") { drawGen(t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); }
+  else if (src === "black") { g2.fillStyle = "#000"; g2.fillRect(0,0,W,H); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); }
+  else if (camOn && video.readyState >= 2) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, video);
+
+  frame++;
+  if (!freeze && frame % Math.max(1, V.strobe) === 0) {
+    const d = Math.min(RING - 1, Math.max(1, V.delay));
+    const readIdx = (head - (d - 1) + RING) % RING;   // klatka sprzed d klatek
+    const writeIdx = (head + 1) % RING;
+    gl.useProgram(pLoop);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ring[readIdx]); gl.uniform1i(U.uLoop, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, liveTex); gl.uniform1i(U.uLive, 1);
+    gl.uniform2f(U.res, W, H); gl.uniform1f(U.t, t);
+    for (const p of P) gl.uniform1f(U[p[0]], V[p[0]]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[writeIdx]); gl.viewport(0, 0, W, H);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    head = writeIdx;
+  }
+  gl.useProgram(pShow);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ring[head]);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  requestAnimationFrame(step);
+}
+requestAnimationFrame(step);
+
+// ---------------------------------------------------------------- przyciski
+document.getElementById("reset").onclick = clearLoop;
+const goFull = () => { try { document.getElementById("view").requestFullscreen()?.catch(() => {}); } catch(e){} };
+document.getElementById("full").onclick = goFull;
+document.getElementById("file").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  video.srcObject?.getTracks().forEach(t => t.stop()); video.srcObject = null;
+  video.src = URL.createObjectURL(f); video.loop = true; video.play(); camOn = true;
+  const sel = document.getElementById("src");
+  if (!sel.querySelector("option[value=file]")) sel.insertAdjacentHTML("beforeend", "<option value=file>Wejście: plik wideo</option>");
+  sel.value = "file";
+};
+document.getElementById("rand").onclick = () => {
+  for (const k of ["gain","sat","hue","sharp","cdel","dx","dy","zoom"]) {
+    const s = inputs[k]; const mid = (s.mn + s.mx) / 2, span = (s.mx - s.mn) / 2;
+    setParam(k, mid + span * (Math.random()*2 - 1) * .5);
+  }
+};
+document.getElementById("save").onclick = () => store.set("mxfbPreset", JSON.stringify(V));
+document.getElementById("load").onclick = () => { let s = {}; try { s = JSON.parse(store.get("mxfbPreset") || "{}"); } catch(e){} for (const k in s) if (inputs[k]) setParam(k, s[k]); };
+addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" && e.target.type !== "range") return;
+  if (e.key === "f") goFull();
+  if (e.key === "r") clearLoop();
+  if (e.key === "s") freeze = !freeze;
+  if (e.key === "h") { const u = document.getElementById("ui"); u.style.display = u.style.display === "none" ? "" : "none"; }
+});
+// hak do testów automatycznych
+window.mxfb = { V, setParam, clearLoop };
+</script>
+</body>
+</html>
