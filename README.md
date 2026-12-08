@@ -20,6 +20,11 @@ co w prawdziwym mikserze zmienia obraz w każdym obiegu.
 | Geometria | przesunięcie H/V (timing synchronizacji), skala, obrót (feedback kamerą) |
 | Cyfrowy VIDEO 1 (MX10) | Y 512 i chroma 128 próbek na linię (według instrukcji serwisowej), kwantyzacja 8 bit, paint 1–8 bit, mosaic, nega, opóźnienie 1–4 klatek, strobe |
 
+**Czułość suwaków:** geometria (przesunięcie, skala, obrót) i faza koloru mają nieliniowe suwaki.
+Koło środka zmiany są bardzo drobne, a duże wartości są dopiero na końcach. Pętla działa raz na klatkę
+ekranu (50–60 razy na sekundę), więc nawet skala 1.002 szybko narasta. Dwuklik na suwaku przywraca
+wartość domyślną. MIDI CC rusza suwakiem, więc ma tę samą krzywą.
+
 **Wejście:** wbudowany generator, kamera albo grabber (przycisk „Kamera / grabber…”) albo plik wideo.
 
 **MIDI CC:** kliknij kropkę ● przy suwaku, a potem rusz gałką w kontrolerze. Kropka zmieni kolor

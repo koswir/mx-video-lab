@@ -13,7 +13,7 @@
   #ui { width:300px; overflow-y:auto; padding:10px 12px; background:#111; border-left:1px solid #222; }
   h1 { font-size:13px; margin:0 0 8px; }
   h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#888; margin:14px 0 4px; }
-  .row { display:grid; grid-template-columns:96px 1fr 38px 18px; gap:4px; align-items:center; margin:3px 0; }
+  .row { display:grid; grid-template-columns:96px 1fr 46px 18px; gap:4px; align-items:center; margin:3px 0; }
   .row input[type=range] { width:100%; }
   .row span { text-align:right; font-variant-numeric:tabular-nums; color:#aaa; }
   .learn { all:unset; cursor:pointer; color:#666; text-align:center; font-size:10px; }
@@ -52,7 +52,7 @@
   </div>
   <div class="note">
     Kropka przy suwaku = MIDI learn: kliknij, potem rusz gałką w kontrolerze.<br>
-    Skróty: <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel.
+    Skróty: <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
   </div>
   <div class="note" id="midi">MIDI: …</div>
 </div>
@@ -62,7 +62,8 @@
 // ---------------------------------------------------------------- parametry
 // Każdy parametr odpowiada czemuś fizycznemu w pętli miksera.
 const P = [
-  // [klucz, etykieta, min, max, domyślna, krok, grupa]
+  // [klucz, etykieta, min, max, domyślna, krok, grupa, krzywa]
+  // krzywa = wykładnik: suwak jest bardzo czuły tylko na końcach, a koło środka (zero) daje drobne zmiany
   ["fb",     "Feedback (dźwignia)", 0, 1,   .92, .001, "Mikser"],
   ["mode",   "Tryb 0mix 1key 2wipe",0, 2,   0,   1,    "Mikser"],
   ["keyLo",  "Key level LOWER",     0, 1,   .35, .001, "Mikser"],
@@ -73,14 +74,14 @@ const P = [
   ["gain",   "Wzmocnienie Y",       .8, 1.25,1.03,.001,"Tor analogowy"],
   ["lift",   "Lift / czerń",       -.08,.08, -.01, .001, "Tor analogowy"],
   ["sat",    "Nasycenie (pętla)",   .5, 1.6, 1.06,.001, "Tor analogowy"],
-  ["hue",    "Faza / hue [°/klatkę]",-20,20, 3,   .1,  "Tor analogowy"],
+  ["hue",    "Faza / hue [°/klatkę]",-20,20, 3,   .01, "Tor analogowy", 2],
   ["sharp",  "Peaking / ostrość",   0, 1.5, .35, .01,  "Tor analogowy"],
   ["cdel",   "Opóźn. chromy [px]", -6, 6,   1.5, .1,   "Tor analogowy"],
   ["noise",  "Szum",                0, .05, .006,.001, "Tor analogowy"],
-  ["dx",     "Przesunięcie H [px]",-8, 8,   .6,  .05,  "Geometria (timing)"],
-  ["dy",     "Przesunięcie V [linie]",-6,6, 0,   .05,  "Geometria (timing)"],
-  ["zoom",   "Skala",               .9, 1.1, 1.0, .0005,"Geometria (timing)"],
-  ["rot",    "Obrót [°] (kamera)", -5, 5,   0,   .01,  "Geometria (timing)"],
+  ["dx",     "Przesunięcie H [px]",-4, 4,   .3,  .001, "Geometria (timing)", 3],
+  ["dy",     "Przesunięcie V [linie]",-4,4, 0,   .001, "Geometria (timing)", 3],
+  ["zoom",   "Skala",               .95,1.05,1.0, .0001,"Geometria (timing)", 3],
+  ["rot",    "Obrót [°] (kamera)", -3, 3,   0,   .001, "Geometria (timing)", 3],
   ["digi",   "Tor VIDEO1 cyfrowy",  0, 1,   1,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["paint",  "Paint [bity]",        1, 8,   8,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["mosaic", "Mosaic [px, 0=off]",  0, 32,  0,   1,    "Cyfrowy VIDEO1 (MX10)"],
@@ -94,18 +95,25 @@ let freeze = false;
 // ---------------------------------------------------------------- UI
 const sl = document.getElementById("sliders"), inputs = {};
 let grp = "";
-for (const [k, lab, mn, mx, d, st, g] of P) {
+for (const [k, lab, mn, mx, d, st, g, curve] of P) {
   if (g !== grp) { grp = g; sl.insertAdjacentHTML("beforeend", `<h2>${g}</h2>`); }
+  const mid = (mn + mx) / 2, half = (mx - mn) / 2;
+  const toVal = pos => curve ? mid + Math.sign(pos) * Math.abs(pos) ** curve * half : pos;
+  const toPos = v => curve ? Math.sign(v - mid) * Math.min(1, Math.abs(v - mid) / half) ** (1 / curve) : v;
+  const [imn, imx, ist] = curve ? [-1, 1, .0005] : [mn, mx, st];
+  const dec = st >= 1 ? 0 : Math.min(4, Math.max(1, Math.round(-Math.log10(st))));
   const row = document.createElement("div"); row.className = "row";
-  row.innerHTML = `<label>${lab}</label><input type=range min=${mn} max=${mx} step=${st} value=${d}><span></span><button class=learn title="MIDI learn">●</button>`;
+  row.innerHTML = `<label>${lab}</label><input type=range min=${imn} max=${imx} step=${ist} value=${toPos(d)} title="Dwuklik: wartość domyślna"><span></span><button class=learn title="MIDI learn">●</button>`;
   const inp = row.querySelector("input"), out = row.querySelector("span");
-  const upd = () => { V[k] = +inp.value; out.textContent = (+inp.value).toFixed(st >= 1 ? 0 : st >= .1 ? 1 : 2); };
+  const upd = () => { V[k] = toVal(+inp.value); out.textContent = V[k].toFixed(dec); };
   inp.oninput = upd; upd();
+  inp.ondblclick = () => { inp.value = toPos(d); upd(); };
   row.querySelector(".learn").onclick = e => startLearn(k, e.target);
-  inputs[k] = { inp, upd, mn, mx, st, btn: row.querySelector(".learn") };
+  inputs[k] = { inp, upd, toPos, imn, imx, st, btn: row.querySelector(".learn") };
   sl.appendChild(row);
 }
-function setParam(k, v) { const s = inputs[k]; s.inp.value = v; s.upd(); }
+function setParam(k, v) { const s = inputs[k]; s.inp.value = s.toPos(v); s.upd(); }
+function setPos(k, pos) { const s = inputs[k]; if (s.st >= 1) pos = Math.round(pos); s.inp.value = pos; s.upd(); }
 
 // ---------------------------------------------------------------- MIDI (Web MIDI)
 const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
@@ -132,8 +140,7 @@ function onMidi(m) {
     ccMap[id] = learning; store.set("mxfbMidi", JSON.stringify(ccMap));
     inputs[learning].btn.classList.remove("on"); learning = null; refreshMidiMarks(); }
   const k = ccMap[id]; if (!k) return;
-  const s = inputs[k]; let v = s.mn + (s.mx - s.mn) * d2 / 127;
-  if (s.st >= 1) v = Math.round(v); setParam(k, v);
+  const s = inputs[k]; setPos(k, s.imn + (s.imx - s.imn) * d2 / 127);   // CC rusza suwakiem, więc ma tę samą krzywą
 }
 
 // ---------------------------------------------------------------- WebGL2
@@ -340,8 +347,8 @@ document.getElementById("file").onchange = e => {
 };
 document.getElementById("rand").onclick = () => {
   for (const k of ["gain","sat","hue","sharp","cdel","dx","dy","zoom"]) {
-    const s = inputs[k]; const mid = (s.mn + s.mx) / 2, span = (s.mx - s.mn) / 2;
-    setParam(k, mid + span * (Math.random()*2 - 1) * .5);
+    const s = inputs[k]; const mid = (s.imn + s.imx) / 2, span = (s.imx - s.imn) / 2;
+    setPos(k, mid + span * (Math.random()*2 - 1) * .5);
   }
 };
 document.getElementById("save").onclick = () => store.set("mxfbPreset", JSON.stringify(V));
