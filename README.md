@@ -25,7 +25,12 @@ co w prawdziwym mikserze zmienia obraz w każdym obiegu.
 **MIDI CC:** kliknij kropkę ● przy suwaku, a potem rusz gałką w kontrolerze. Kropka zmieni kolor
 na zielony. Przypisania zapamiętują się w przeglądarce. Web MIDI działa w Chrome i Edge, ale nie w Safari.
 
-**Skróty:** `F` pełny ekran, `R` wyczyść pętlę, `S` freeze, `H` ukryj panel.
+**Proporcje** (lista pod przyciskami albo klawisz `A`): 4:3 z czarnymi pasami, 16:9 rozciągnięte
+(tak jak wysyła VLC), 4:3 przycięte do 16:9, 5:4 (piksele 1:1), rozciągnij na cały ekran.
+Obraz liczony jest zawsze w 720×576 (PAL), zmienia się tylko sposób wyświetlania.
+Na zewnętrznym monitorze: przeciągnij okno na monitor, ustaw proporcje, potem `F`.
+
+**Skróty:** `F` pełny ekran, `A` proporcje, `R` wyczyść pętlę, `S` freeze, `H` ukryj panel.
 
 Działa też jako plik otwarty lokalnie (dwuklik na `index.html`), bez serwera.
 

@@ -8,8 +8,8 @@
 <style>
   :root { color-scheme: dark; }
   body { margin:0; background:#000; color:#ddd; font:12px/1.3 system-ui, sans-serif; display:flex; height:100vh; overflow:hidden; }
-  #view { flex:1; display:flex; align-items:center; justify-content:center; background:#000; }
-  canvas { width:100%; max-height:100vh; aspect-ratio:4/3; object-fit:contain; image-rendering:auto; }
+  #view { flex:1; position:relative; overflow:hidden; background:#000; }
+  canvas { position:absolute; display:block; }
   #ui { width:300px; overflow-y:auto; padding:10px 12px; background:#111; border-left:1px solid #222; }
   h1 { font-size:13px; margin:0 0 8px; }
   h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#888; margin:14px 0 4px; }
@@ -37,13 +37,22 @@
     <button id="rand">Losuj</button>
     <button id="full">Pełny ekran</button>
   </div>
+  <div>
+    <select id="ar" title="Proporcje obrazu (klawisz A)">
+      <option value="4:3">Proporcje: 4:3 (czarne pasy po bokach)</option>
+      <option value="16:9">Proporcje: 16:9 rozciągnięte (jak VLC)</option>
+      <option value="crop">Proporcje: 4:3 przycięte do 16:9</option>
+      <option value="5:4">Proporcje: 5:4 (piksele 1:1)</option>
+      <option value="fill">Proporcje: rozciągnij na cały ekran</option>
+    </select>
+  </div>
   <div id="sliders"></div>
   <div>
     <button id="save">Zapisz preset</button><button id="load">Wczytaj</button>
   </div>
   <div class="note">
     Kropka przy suwaku = MIDI learn: kliknij, potem rusz gałką w kontrolerze.<br>
-    Skróty: <b>F</b> pełny ekran, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel.
+    Skróty: <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel.
   </div>
   <div class="note" id="midi">MIDI: …</div>
 </div>
@@ -145,16 +154,16 @@ uniform sampler2D uLoop, uLive;
 uniform vec2 res;
 uniform float fb, mode, keyLo, keyHi, wipe, joyX, joyY;
 uniform float gain, lift, sat, hue, sharp, cdel, noise;
-uniform float dx, dy, zoom, rot, digi, paint, mosaic, nega, t;
+uniform float dx, dy, zoom, rot, digi, paint, mosaic, nega, t, aspect;
 
 const mat3 toYUV = mat3(.299,-.14713,.615, .587,-.28886,-.51499, .114,.436,-.10001);
 const mat3 toRGB = mat3(1.,1.,1., 0.,-.39465,2.03211, 1.13983,-.58060,0.);
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + t*.7) * 43758.5453); }
 
 vec2 geom(vec2 q){                         // timing: przesunięcie, skala, obrót
-  vec2 c = q - .5; c.x *= res.x/res.y;
+  vec2 c = q - .5; c.x *= aspect;
   float a = radians(rot); c = mat2(cos(a),-sin(a),sin(a),cos(a)) * c / zoom;
-  c.x /= res.x/res.y; return c + .5 - vec2(dx/res.x, dy/res.y);
+  c.x /= aspect; return c + .5 - vec2(dx/res.x, dy/res.y);
 }
 vec3 yuvAt(vec2 q){ return toYUV * texture(uLoop, q).rgb; }
 
@@ -188,7 +197,7 @@ void main(){
     float k = smoothstep(keyLo, max(keyHi, keyLo+.001), dot(live, vec3(.299,.587,.114)));
     outc = mix(loop*fb, live, k);
   } else {                                                            // wipe koło + joystick
-    vec2 c = (uv - .5 - vec2(joyX, joyY)*.5); c.x *= res.x/res.y;
+    vec2 c = (uv - .5 - vec2(joyX, joyY)*.5); c.x *= aspect;
     float m = smoothstep(wipe*.9, wipe*.9+.004, length(c));
     outc = mix(loop*fb, live, m);
   }
@@ -234,18 +243,20 @@ for (let i = 0; i < RING; i++) {
 function clearLoop() { for (const f of fbos) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT); } }
 clearLoop();
 const liveTex = tex(W, H);
-const U = {}; for (const n of ["uLoop","uLive","res","t",...P.map(p => p[0])]) U[n] = gl.getUniformLocation(pLoop, n);
+const U = {}; for (const n of ["uLoop","uLive","res","t","aspect",...P.map(p => p[0])]) U[n] = gl.getUniformLocation(pLoop, n);
 
 // ---------------------------------------------------------------- wejście na żywo
 const gen = document.createElement("canvas"); gen.width = W; gen.height = H;
 const g2 = gen.getContext("2d");
 function drawGen(t) {                     // proste źródło: ruchome kształty i pasek
   g2.fillStyle = "#000"; g2.fillRect(0, 0, W, H);
+  g2.save(); g2.translate(W/2, 0); g2.scale((W/H) / dispAspect, 1); g2.translate(-W/2, 0); // kółka okrągłe przy każdych proporcjach
   g2.fillStyle = `hsl(${(t*20)%360},90%,55%)`;
   g2.beginPath(); g2.arc(W/2 + Math.sin(t*.7)*180, H/2 + Math.cos(t*.53)*120, 46, 0, 7); g2.fill();
   g2.fillStyle = "#fff"; g2.fillRect(W/2 + Math.sin(t*.31)*260 - 6, 90, 12, H - 180);
   g2.fillStyle = "#28f"; g2.save(); g2.translate(W/2, H/2); g2.rotate(t*.4);
   g2.fillRect(-140, -10, 280, 20); g2.restore();
+  g2.restore();
 }
 const video = document.createElement("video"); video.muted = true; video.playsInline = true;
 let camOn = false;
@@ -270,7 +281,7 @@ document.getElementById("src").onchange = async e => {
 };
 
 // ---------------------------------------------------------------- pętla klatek
-let frame = 0, head = 0, t0 = performance.now();
+let frame = 0, head = 0, t0 = performance.now(), dispAspect = 4/3;
 function step() {
   const t = (performance.now() - t0) / 1000;
   const src = document.getElementById("src").value;
@@ -287,7 +298,7 @@ function step() {
     gl.useProgram(pLoop);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ring[readIdx]); gl.uniform1i(U.uLoop, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, liveTex); gl.uniform1i(U.uLive, 1);
-    gl.uniform2f(U.res, W, H); gl.uniform1f(U.t, t);
+    gl.uniform2f(U.res, W, H); gl.uniform1f(U.t, t); gl.uniform1f(U.aspect, dispAspect);
     for (const p of P) gl.uniform1f(U[p[0]], V[p[0]]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[writeIdx]); gl.viewport(0, 0, W, H);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -305,6 +316,20 @@ requestAnimationFrame(step);
 document.getElementById("reset").onclick = clearLoop;
 const goFull = () => { try { document.getElementById("view").requestFullscreen()?.catch(() => {}); } catch(e){} };
 document.getElementById("full").onclick = goFull;
+// ---- proporcje wyświetlania: obraz liczony jest zawsze w 720x576 (PAL), zmienia się tylko jego wyświetlanie
+const arSel = document.getElementById("ar"), viewEl = document.getElementById("view");
+arSel.value = store.get("mxfbAR") || "4:3";
+function layout() {
+  const vw = viewEl.clientWidth, vh = viewEl.clientHeight; if (!vw || !vh) return;
+  const m = arSel.value;
+  const r = { "4:3": 4/3, "16:9": 16/9, "crop": 4/3, "5:4": 5/4, "fill": vw/vh }[m] || 4/3;
+  dispAspect = r;
+  const w = m === "crop" ? Math.max(vw, vh*r) : Math.min(vw, vh*r), h = w / r;
+  Object.assign(cv.style, { width: w + "px", height: h + "px", left: (vw - w)/2 + "px", top: (vh - h)/2 + "px" });
+}
+arSel.onchange = () => { store.set("mxfbAR", arSel.value); layout(); };
+const viewRO = new ResizeObserver(layout); viewRO.observe(viewEl);
+addEventListener("fullscreenchange", layout); layout();
 document.getElementById("file").onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   video.srcObject?.getTracks().forEach(t => t.stop()); video.srcObject = null;
@@ -324,6 +349,7 @@ document.getElementById("load").onclick = () => { let s = {}; try { s = JSON.par
 addEventListener("keydown", e => {
   if (e.target.tagName === "INPUT" && e.target.type !== "range") return;
   if (e.key === "f") goFull();
+  if (e.key === "a") { arSel.selectedIndex = (arSel.selectedIndex + 1) % arSel.options.length; arSel.onchange(); }
   if (e.key === "r") clearLoop();
   if (e.key === "s") freeze = !freeze;
   if (e.key === "h") { const u = document.getElementById("ui"); u.style.display = u.style.display === "none" ? "" : "none"; }
