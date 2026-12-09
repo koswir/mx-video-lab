@@ -130,8 +130,11 @@ w głównym oknie.
 Obraz liczony jest w rozdzielczości okna wyjścia, więc scanlines CRT pasują do pikseli projektora.
 Proporcje ustawiasz tak samo jak wcześniej, a „rozciągnij na cały ekran” bierze proporcje drugiego monitora.
 Jeśli przeglądarka zablokuje okno, zezwól tej stronie na wyskakujące okna.
-Przypisana do tego nuta MIDI może nie otworzyć okna, bo Chrome otwiera okna tylko po kliknięciu.
-Zamknąć okno nutą się da.
+
+**Control layout** (przycisk obok) zmniejsza podgląd do miniatury w rogu i pokazuje wszystkie zakładki
+naraz w kolumnach: Mikser, Klipy, CRT i Figury. Na ekranie 1920×1080 wszystko widać bez przewijania.
+Podpowiedzi są wtedy schowane. Ponowne kliknięcie wraca do zwykłego widoku, a ustawienie zapamiętuje się
+w przeglądarce.
 
 ### Grabber / kamera
 
