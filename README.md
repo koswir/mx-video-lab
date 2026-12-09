@@ -17,7 +17,7 @@ co w prawdziwym mikserze zmienia obraz w każdym obiegu.
 |---|---|
 | Mikser | feedback (dźwignia), tryb mix / luma key / wipe koło, key level LOWER/UPPER, joystick X/Y |
 | Tor analogowy | wzmocnienie Y, lift, nasycenie, obrót fazy koloru na klatkę, peaking, opóźnienie chromy, szum |
-| Geometria | przesunięcie H/V (timing synchronizacji), skala, obrót (feedback kamerą) |
+| Geometria | przesunięcie H/V (timing synchronizacji), skala, obrót, pochylenie i skręt kamery z ogniskową (perspektywa) |
 | Cyfrowy VIDEO 1 (MX10) | Y 512 i chroma 128 próbek na linię (według instrukcji serwisowej), kwantyzacja 8 bit, paint 1–8 bit, mosaic, nega, opóźnienie 1–4 klatek, strobe |
 
 **Czułość suwaków:** geometria (przesunięcie, skala, obrót) i faza koloru mają nieliniowe suwaki.
@@ -160,6 +160,12 @@ CRT działa tylko na tym, co widzisz i nagrywasz. Nie wraca do pętli feedbacku.
 
 - **Grubość linii** (0,5–4) skaluje rozstaw scanlines. Na ekranie 1920 i większym ustaw 2–3.
 - **Przerwa między liniami** (0–1) określa, jak ciemna i ostra jest szczelina między liniami.
+- **Wypukłość scanlines** (0–1,5): jak mocno linie wyginają się razem z wypukłością kineskopu.
+  0 = proste linie, 1 = dokładnie po krzywiźnie ekranu, powyżej 1 mocniej.
+- **Typ maski**: Trinitron (aperture grille, pionowe paski RGB), shadow mask (kropki w trójkach jak
+  w zwykłym telewizorze i monitorze komputerowym), slot mask (paski z przerwami, typowe telewizory),
+  PVM/BVM (gęsta kratka monitora studyjnego). **Skok maski** (1–4 px) to szerokość jednego paska
+  luminoforu: na 1080p dobre jest 1–2, na 4K 2–3. Siłę ustawia „Siatka maski”.
 - **Ustawienia monitora**: jasność, kontrast, saturacja i wyostrzenie po rozmyciu PAL.
   Działają też przy wyłączonym CRT.
 
@@ -183,6 +189,22 @@ więc scena 1 może mieć figury, scena 2 klip, a scena 3 grabber. Master odpala
 - Grabber ma osobny odtwarzacz niż klipy, więc przełączanie klip ↔ grabber jest natychmiastowe.
   Po pierwszej zgodzie na kamerę scena z grabberem otwiera go sama. Przy kilku urządzeniach obok przycisku
   pojawia się lista do wyboru.
+
+### Perspektywa kamery (geometria pętli)
+
+W grupie Geometria: **Pochylenie kamery** (góra–dół), **Skręt kamery** (lewo–prawo) i **Ogniskowa**.
+Działa jak kamera ustawiona krzywo do monitora w pętli: każde okrążenie dokłada ten sam kąt, więc obraz
+ucieka w głąb jak tunel. Wartości są w stopniach na klatkę, suwak jest bardzo dokładny przy zerze
+(dwuklik = 0). Mała ogniskowa to szeroki kąt i mocna perspektywa, duża to prawie płasko.
+
+### Obrót i kąt figury
+
+- **Obrót [°/s]**: suwak jest bardzo dokładny koło zera, a przy samym środku przyskakuje do 0.
+  Dwuklik = 0, figura zatrzymuje się w tym kącie, w jakim jest.
+- **Kąt [°]**: ustawia figurę dokładnie pod tym kątem; jeśli się obraca, obraca się od niego.
+- **0°** w nagłówku figury: obrót 0 i kąt 0 (wyprostowana).
+- Kliknięcie w liczbę obok suwaka pozwala wpisać dokładną wartość (Enter zatwierdza, Esc anuluje).
+  Dwuklik na Środku X/Y, Tempie, Pulsie i Zmianie koloru też przywraca wartość wyjściową.
 
 ### Figury jako wipe
 
@@ -221,6 +243,8 @@ Zakładka **Mod**. **+ LFO** albo **+ Audio** dodaje źródło, każde może mie
 - **Cele**: dowolny ciągły parametr pętli, maski albo CRT z listy, z **ilością** od −1 do +1
   (ułamek pełnego zakresu suwaka, ujemna odwraca kierunek). Modulacja dodaje się do pozycji suwaka,
   nie zmienia zapisanej wartości. Modulowane wiersze są podświetlone w panelu.
+  Na liście są też **figury**: rozmiar, środek X/Y, ruch, tempo, obrót, kąt, puls, jasność i odcień
+  każdej figury (cel trzyma numer figury, więc po zmianie zestawu działa na figurę o tym numerze).
 - **Sceny modulacji 1–8** jak inne banki (pusty zapisuje, pełny wczytuje, Shift nadpisuje, prawy klik czyści),
   z **sync z masterem**. Pady MIDI: nuty 76–83. Źródła i sceny modulacji zapisują się w projekcie.
 

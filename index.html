@@ -50,6 +50,9 @@
   .steps button { padding:2px 6px; min-width:38px; }
   .lpt { color:#aaa; font-variant-numeric:tabular-nums; margin:0 6px 0 2px; }
   .row.modded label { color:#5af; }
+  .obj .row span.ed { cursor:text; }
+  .obj .row span.ed:hover { color:#fff; text-decoration:underline dotted; }
+  .obj .row input.edn { width:100%; min-width:0; font:inherit; padding:0 2px; background:#000; color:#fff; border:1px solid #5af; }
   .meter { height:4px; background:#222; margin:3px 0; border-radius:2px; overflow:hidden; } .meter i { display:block; height:100%; width:0; background:#5af; }
   .obj .db { color:#888; font-size:10px; text-align:right; margin-top:-2px; }
   .tg { display:grid; grid-template-columns:1fr 70px 34px 16px; gap:3px; align-items:center; margin:2px 0; } .tg select { min-width:0; font-size:11px; } .tg span { text-align:right; color:#aaa; font-size:11px; }
@@ -278,6 +281,9 @@ const P = [
   ["dy",     "Przesunięcie V [linie]",-4,4, 0,   .001, "Geometria (timing)", 3],
   ["zoom",   "Skala",               .95,1.05,1.0, .0001,"Geometria (timing)", 3],
   ["rot",    "Obrót [°] (kamera)", -3, 3,   0,   .001, "Geometria (timing)", 3],
+  ["tiltX",  "Pochylenie kamery [°]",-12,12, 0,  .001, "Geometria (timing)", 3],
+  ["tiltY",  "Skręt kamery [°]",   -12, 12,  0,   .001, "Geometria (timing)", 3],
+  ["fov",    "Ogniskowa (perspektywa)",.4,4, 1.2, .001, "Geometria (timing)"],
   ["digi",   "Tor VIDEO1 cyfrowy",  0, 1,   1,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["paint",  "Paint [bity]",        1, 8,   8,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["mosaic", "Mosaic [px, 0=off]",  0, 32,  0,   1,    "Cyfrowy VIDEO1 (MX10)"],
@@ -293,6 +299,9 @@ const P = [
   ["crtVig",   "Winieta",           0, 1,   .45, .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
   ["crtLineW", "Grubość linii",    .5, 4,   1,   .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
   ["crtGap",   "Przerwa linii",     0, 1,   .35, .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
+  ["crtLineCurve","Wypukłość scanlines",0,1.5, 1,  .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
+  ["crtMaskType","Typ maski",       0, 3,   0,   1,    "Monitor i CRT (tylko podgląd i nagranie)"],
+  ["crtPitch", "Skok maski [px]",   1, 4,   1,   1,    "Monitor i CRT (tylko podgląd i nagranie)"],
   ["monBri",   "Monitor: jasność", -.3, .3,  0,   .001, "Monitor i CRT (tylko podgląd i nagranie)"],
   ["monCon",   "Monitor: kontrast", .5, 2,   1,   .001, "Monitor i CRT (tylko podgląd i nagranie)"],
   ["monSat",   "Monitor: nasycenie", 0, 2,   1,   .001, "Monitor i CRT (tylko podgląd i nagranie)"],
@@ -313,8 +322,9 @@ let morph = null;                            // trwające przejście między sce
 const MODES = ["mix", "luma key", "wipe", "key odwr.", "chroma"];
 const SHAPES = ["koło", "kwadrat", "romb", "gwiazda", "krzyż", "poziomy", "pionowy", "ukos", "żaluzje", "zegar", "maska", "figury"];
 const INPUTS = ["figury", "klip", "grabber", "czarne"], INPUT_V = ["gen", "clip", "cam", "black"];
+const MASK_TYPES = ["Trinitron (aperture grille)", "Shadow mask (delta)", "Slot mask (TV)", "PVM/BVM (gęsta)"];
 const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mspeed: v => (2 ** v).toFixed(2) + "×", morph: v => v.toFixed(2) + " s", mode: v => MODES[v], wipeShape: v => SHAPES[v], inp: v => INPUTS[v],
-  keyPan: v => v ? "mix" : "wzmoc." };
+  keyPan: v => v ? "mix" : "wzmoc.", crtMaskType: v => MASK_TYPES[v] };
 let grp = "";
 for (const [k, lab, mn, mx, d, st, g, curve] of P) {
   const box = BOXES[g] ? document.getElementById(BOXES[g]) : sl;
@@ -435,6 +445,7 @@ uniform sampler2D uLoop, uLive;
 uniform vec2 res;
 uniform float fb, mode, keyLo, keyHi, wipe, joyX, joyY;
 uniform float gain, lift, sat, hue, sharp, cdel, noise;
+uniform float tiltX, tiltY, fov;
 uniform float dx, dy, zoom, rot, digi, paint, mosaic, nega, t, aspect;
 uniform vec2 liveScale;
 uniform float keyPan, wipeShape, wipeSoft, wipeInv, ckTol, ckSoft, inBri, inCon, inSat, inGam, inHue, hasMask, pick;
@@ -446,8 +457,17 @@ const mat3 toYUV = mat3(.299,-.14713,.615, .587,-.28886,-.51499, .114,.436,-.100
 const mat3 toRGB = mat3(1.,1.,1., 0.,-.39465,2.03211, 1.13983,-.58060,0.);
 float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + t*.7) * 43758.5453); }
 
-vec2 geom(vec2 q){                         // timing: przesunięcie, skala, obrót
+vec2 geom(vec2 q){                         // timing: przesunięcie, skala, obrót, perspektywa kamery
   vec2 c = q - .5; c.x *= aspect;
+  if (abs(tiltX) + abs(tiltY) > 1e-5) {      // kamera pochylona względem ekranu: rzut płaszczyzny ekranu
+    float ax = radians(tiltX), ay = radians(tiltY);
+    mat3 R = mat3(cos(ay),0.,-sin(ay), 0.,1.,0., sin(ay),0.,cos(ay)) * mat3(1.,0.,0., 0.,cos(ax),sin(ax), 0.,-sin(ax),cos(ax));
+    vec3 n = R * vec3(0., 0., 1.), d = vec3(c, fov);
+    float den = dot(n, d);
+    if (den <= 1e-4) return vec2(-1.);
+    vec3 X = d * (n.z * fov / den) - vec3(0., 0., fov);
+    c = (transpose(R) * X).xy;
+  }
   float a = radians(rot); c = mat2(cos(a),-sin(a),sin(a),cos(a)) * c / zoom;
   c.x /= aspect; return c + .5 - vec2(dx/res.x, dy/res.y);
 }
@@ -538,6 +558,28 @@ const FS_SHOW = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
 uniform sampler2D tex; uniform vec2 sc;
 uniform float crt, crtBlur, crtScan, crtMask, crtCurve, crtGlow, crtVig, crtLines, crtGap, monBri, monCon, monSat, monSharp;
+uniform float crtLineCurve, crtMaskType, crtPitch; uniform vec2 scr;
+// maska kineskopu: 1 = świeci, niżej = ciemniej; p = szerokość jednego paska luminoforu w pikselach
+vec3 maskPat(vec2 f){
+  float p = crtPitch; vec3 on = vec3(1.), dim = vec3(.25);
+  if (crtMaskType < .5) {                       // Trinitron: ciągłe pionowe paski R G B
+    float i = mod(floor(f.x / p), 3.); return mix(dim, on, vec3(i < .5, i > .5 && i < 1.5, i > 1.5));
+  }
+  if (crtMaskType < 1.5) {                      // shadow mask: okrągłe kropki w trójkach, co drugi rząd przesunięty
+    float h = 2. * p, row = floor(f.y / h), xx = f.x + mod(row, 2.) * 1.5 * p;
+    float i = mod(floor(xx / p), 3.);
+    vec2 l = vec2(fract(xx / p), fract(f.y / h)) - .5;
+    float dot_ = smoothstep(.5, .3, length(l * vec2(1., 1.1)));
+    return mix(vec3(.12), mix(dim, on, vec3(i < .5, i > .5 && i < 1.5, i > 1.5)), dot_);
+  }
+  if (crtMaskType < 2.5) {                      // slot mask: paski z poziomymi przerwami, przesunięte co trójkę
+    float col = floor(f.x / (3. * p)), i = mod(floor(f.x / p), 3.);
+    float yy = f.y + mod(col, 2.) * 2. * p, gap = step(.75, fract(yy / (4. * p)));
+    return mix(dim, on, vec3(i < .5, i > .5 && i < 1.5, i > 1.5)) * (1. - gap * .75);
+  }
+  float i = mod(floor(f.x / p), 2.);            // PVM/BVM: gęsta kratka magenta / zielony
+  return i < .5 ? vec3(1., .3, 1.) : vec3(.3, 1., .3);
+}
 vec3 samp(vec2 q){ return texture(tex, (q - .5) * sc + .5).rgb; }
 // Monitor CRT: działa tylko na wyświetlanym obrazie, nie wraca do pętli feedbacku.
 vec3 mon(vec3 c){                          // pokrętła monitora: jasność, kontrast, nasycenie
@@ -566,13 +608,11 @@ void main(){
   c += g * g * crtGlow * .9;                                                       // poświata luminoforu
   c = mon(c);
   float lum = dot(c, vec3(.299, .587, .114));
-  float s = sin((mod(gl_FragCoord.y, crtLines) + .5) / crtLines * 3.14159);       // ~288 linii (półobraz PAL) na całych pikselach
+  float ly = (uv.y + (q.y - uv.y) * crtLineCurve) * scr.y;                         // linie wyginają się razem z kineskopem
+  float s = sin((mod(ly, crtLines) + .5) / crtLines * 3.14159);                    // ~288 linii (półobraz PAL) na całych pikselach
   float sl = pow(max(s, 0.), mix(.5, 6., crtGap) * (1. + 1.2 * (1. - clamp(lum, 0., 1.))));  // jasna linia = szerszy promień
   c *= mix(1., sl * 1.3, crtScan);
-  float m = mod(floor(gl_FragCoord.x), 3.);                                        // siatka RGB (aperture grille)
-  vec3 mk = vec3(1. - crtMask * .55);
-  if (m < .5) mk.r = 1. + crtMask * .2; else if (m < 1.5) mk.g = 1. + crtMask * .2; else mk.b = 1. + crtMask * .2;
-  c *= mk;
+  c *= mix(vec3(1.), maskPat(gl_FragCoord.xy) * 1.45, crtMask * .75);            // maska kineskopu (typ z listy)
   c *= 1. - crtVig * dot(cc, cc) * 1.8;
   o = vec4(clamp(c, 0., 1.) * edge, 1.);
 }`;
@@ -626,7 +666,7 @@ function newObj(type = GEN_TYPES[Math.floor(Math.random() * GEN_TYPES.length)]) 
   return {
     type, size: rnd(25, 110), sides: 5 + Math.floor(Math.random() * 3),
     cx: 0, cy: 0, ax: rnd(0, 260), ay: rnd(0, 180), fx: rnd(.1, .9), fy: rnd(.1, .9), px: rnd(0, 7), py: rnd(0, 7),
-    spd: 1, rot: rnd(-1.2, 1.2), rot0: rnd(0, 7), pulse: Math.random() < .4 ? rnd(.5, 3) : 0,
+    spd: 1, rot: rnd(-1.2, 1.2), kat: Math.round(rnd(-180, 180)), ang: 0, pulse: Math.random() < .4 ? rnd(.5, 3) : 0,
     hue: rnd(0, 360), hueSpd: Math.random() < .5 ? rnd(-40, 40) : 0,
     sat: Math.random() < .2 ? 0 : rnd(60, 100), light: rnd(45, 75),
     outline: Math.random() < .3, lw: rnd(4, 14), stopped: false, lt: rnd(0, 30),
@@ -651,6 +691,16 @@ function genPath(o, r, g2) {
     g2.closePath();
   }
 }
+// modulacja figur: przesunięcia liczone w modTick, figura w genObjs zostaje bez zmian
+let figMod = [];
+const FIG_RANGE = { size: [5, 220], cx: [-1, 1], cy: [-1, 1], ax: [0, 360], ay: [0, 288], spd: [0, 3], rot: [-3, 3], kat: [-180, 180],
+  pulse: [0, 4], light: [5, 95], hue: [0, 360] };
+function figEff(o, i) {
+  const d = figMod[i]; if (!d) return o;
+  const e = { ...o };
+  for (const k in d) { const [a, b] = FIG_RANGE[k]; e[k] = k === "hue" || k === "kat" ? o[k] + d[k] : Math.max(a, Math.min(b, o[k] + d[k])); }
+  return e;
+}
 function objColor(o) { return `hsl(${((o.hue + o.lt * o.hueSpd) % 360 + 360) % 360},${o.sat}%,${o.light}%)`; }
 // maska figur do wipe: biała figura na czarnym tle (miękkość wipe = rozmycie krawędzi)
 const fmask = document.createElement("canvas"); fmask.width = W; fmask.height = H;
@@ -658,19 +708,20 @@ const fm2 = fmask.getContext("2d");
 const anyFigWipe = () => genObjs.some(o => o.wipe);
 function drawGen(t, toImg, toMask) {
   const dt = genLastT == null ? 0 : Math.min(.1, t - genLastT); genLastT = t;
-  for (const o of genObjs) if (!o.stopped) o.lt += dt * o.spd;
+  const E = genObjs.map(figEff);
+  genObjs.forEach((o, i) => { if (!o.stopped) { o.lt += dt * E[i].spd; o.ang = ((o.ang || 0) + dt * E[i].spd * E[i].rot) % (Math.PI * 2); } });
   const outs = [];
   if (toImg) { g2.fillStyle = "#000"; g2.fillRect(0, 0, W, H); outs.push([g2, "show"]); }
   if (toMask) { fm2.filter = "none"; fm2.fillStyle = "#000"; fm2.fillRect(0, 0, W, H);
     fm2.filter = V.wipeSoft > .001 ? `blur(${(V.wipeSoft * 40).toFixed(1)}px)` : "none"; outs.push([fm2, "wipe"]); }
   for (const [g, flag] of outs) {
     g.save(); g.translate(W/2, 0); g.scale((W/H) / dispAspect, 1); g.translate(-W/2, 0); // figury bez zniekształceń przy każdych proporcjach
-    for (const o of genObjs) {
+    for (const o of E) {
       if (!o[flag]) continue;
       const lt = o.lt, r = o.size * (o.pulse ? 1 + .25 * Math.sin(lt * o.pulse) : 1), col = flag === "wipe" ? "#fff" : objColor(o);
       g.save();
       g.translate(W/2 + o.cx * W/2 + Math.sin(lt * o.fx + o.px) * o.ax, H/2 - o.cy * H/2 + Math.cos(lt * o.fy + o.py) * o.ay);
-      g.rotate(o.rot0 + lt * o.rot);
+      g.rotate(o.kat * Math.PI / 180 + (o.ang || 0));
       genPath(o, r, g);
       if (o.type === "pierścień") { g.strokeStyle = col; g.lineWidth = Math.max(6, r * .28); g.stroke(); }
       else if (o.outline && o.type !== "pasek" && o.type !== "krzyż") { g.strokeStyle = col; g.lineWidth = o.lw; g.stroke(); }
@@ -694,10 +745,15 @@ document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
 const OBJ_FIELDS = [
   ["size", "Rozmiar", 5, 220, 1], ["cx", "Środek X", -1, 1, .01], ["cy", "Środek Y", -1, 1, .01],
   ["ax", "Ruch X", 0, 360, 1], ["ay", "Ruch Y", 0, 288, 1], ["spd", "Tempo", 0, 3, .01],
-  ["rot", "Obrót", -3, 3, .01], ["pulse", "Puls", 0, 4, .01], ["hueSpd", "Zmiana koloru", -120, 120, 1],
+  ["rot", "Obrót [°/s]", -3, 3, .001, "cub"], ["kat", "Kąt [°]", -180, 180, 1], ["pulse", "Puls", 0, 4, .01], ["hueSpd", "Zmiana koloru", -120, 120, 1],
   ["light", "Jasność", 5, 95, 1],
 ];
 const objList = document.getElementById("objList");
+// Obrót: suwak z krzywą (koło zera bardzo dokładny, przy środku przyskakuje do 0), wyświetlany w °/s.
+const OBJ_DEF = { cx: 0, cy: 0, rot: 0, kat: 0, spd: 1, pulse: 0, hueSpd: 0 };
+const fPos = (f, v) => f[5] === "cub" ? Math.sign(v) * Math.cbrt(Math.abs(v) / f[3]) : v;
+const fVal = (f, p) => f[5] === "cub" ? (Math.abs(p) < .03 ? 0 : Math.sign(p) * Math.abs(p) ** 3 * f[3]) : p;
+const fTxt = (f, v) => f[0] === "rot" ? (v * 180 / Math.PI).toFixed(1) : (+v).toFixed(f[4] < 1 ? 2 : 0);
 function hslHex(h, s, l) {
   s /= 100; l /= 100;
   const f = n => { const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
@@ -726,9 +782,10 @@ function renderObjs() {
     el.innerHTML = `<div class="obj-h"><b>${i + 1}</b><select title="Kształt">${opts}</select>
       <input type="color" title="Kolor" value="${hslHex((o.hue % 360 + 360) % 360, o.sat, o.light)}">
       <button class="stop" title="Zatrzymaj / wznów tę figurę">${o.stopped ? "▶" : "⏸"}</button>
+      <button class="straight" title="Wyprostuj: obrót 0, kąt 0°">0°</button>
       <button class="del" title="Usuń figurę">✕</button></div>` +
-      OBJ_FIELDS.map(([k, lab, mn, mx, st]) =>
-        `<div class="row"><label>${lab}</label><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${o[k]}"><span>${(+o[k]).toFixed(st < 1 ? 2 : 0)}</span></div>`).join("") +
+      OBJ_FIELDS.map(f => { const [k, lab, mn, mx, st, cv] = f, c = cv === "cub";
+        return `<div class="row"><label>${lab}</label><input type="range" data-k="${k}" min="${c ? -1 : mn}" max="${c ? 1 : mx}" step="${c ? .001 : st}" value="${fPos(f, o[k])}" title="Dwuklik: ${k in OBJ_DEF ? OBJ_DEF[k] : "domyślna"}"><span class="ed" title="Kliknij, żeby wpisać wartość">${fTxt(f, o[k])}</span></div>`; }).join("") +
       `<div><label class="ck"><input type="checkbox" class="outl"${o.outline ? " checked" : ""}> kontur</label>
        <label class="ck">grubość <input type="range" class="lw" min="1" max="30" step="1" value="${o.lw}" style="width:80px"></label></div>
       <div><label class="ck" title="Figura widoczna na wejściu (gdy wejście = figury)"><input type="checkbox" class="shw"${o.show ? " checked" : ""}> w obrazie</label>
@@ -739,9 +796,26 @@ function renderObjs() {
       const lr = el.querySelector('input[data-k="light"]'); lr.value = Math.round(l); lr.nextElementSibling.textContent = Math.round(l); };
     el.querySelector(".stop").onclick = () => { o.stopped = !o.stopped; renderObjs(); };
     el.querySelector(".del").onclick = () => { genObjs.splice(i, 1); renderObjs(); };
-    el.querySelectorAll("input[data-k]").forEach(r => r.oninput = () => {
-      o[r.dataset.k] = +r.value; r.nextElementSibling.textContent = (+r.value).toFixed(+r.step < 1 ? 2 : 0);
+    const setF = (k, v) => {                   // v w jednostkach pola
+      const f = OBJ_FIELDS.find(f => f[0] === k), r = el.querySelector(`input[data-k="${k}"]`);
+      o[k] = Math.max(f[2], Math.min(f[3], v)); if (k === "kat") o.ang = 0;   // nowy kąt = dokładnie ten kąt
+      r.value = fPos(f, o[k]); r.nextElementSibling.textContent = fTxt(f, o[k]);
+    };
+    el.querySelectorAll("input[data-k]").forEach(r => {
+      const k = r.dataset.k, f = OBJ_FIELDS.find(f => f[0] === k);
+      r.oninput = () => { o[k] = fVal(f, +r.value); if (k === "kat") o.ang = 0; r.nextElementSibling.textContent = fTxt(f, o[k]); };
+      if (k in OBJ_DEF) r.ondblclick = () => setF(k, OBJ_DEF[k]);
+      r.nextElementSibling.onclick = e => {                 // wpisanie dokładnej wartości
+        const sp = e.target, inp = document.createElement("input");
+        inp.type = "number"; inp.className = "edn"; inp.value = sp.textContent; sp.replaceWith(inp); inp.focus(); inp.select();
+        let done = false;
+        const fin = ok => { if (done) return; done = true; inp.replaceWith(sp);
+          if (ok && inp.value !== "" && isFinite(+inp.value)) setF(k, k === "rot" ? +inp.value * Math.PI / 180 : +inp.value); };
+        inp.onkeydown = ev => { ev.stopPropagation(); if (ev.key === "Enter") fin(true); if (ev.key === "Escape") fin(false); };
+        inp.onblur = () => fin(true);
+      };
     });
+    el.querySelector(".straight").onclick = () => { setF("rot", 0); setF("kat", 0); o.ang = 0; };
     el.querySelector(".outl").onchange = e => { o.outline = e.target.checked; };
     el.querySelector(".lw").oninput = e => { o.lw = +e.target.value; };
     el.querySelector(".shw").onchange = e => { o.show = e.target.checked; };
@@ -753,6 +827,7 @@ function renderObjs() {
     objList.appendChild(el);
   });
   updStopAll();
+  try { markFigMods(); } catch (e) {}       // przed startem modulacji jeszcze nie istnieje
 }
 document.getElementById("objAdd").onclick = () => { const o = newObj(); o.ax = o.ay = 0; genObjs.push(o); renderObjs(); objList.lastChild.scrollIntoView({ block: "nearest" }); };
 document.getElementById("objStopAll").onclick = () => {
@@ -1253,8 +1328,8 @@ document.getElementById("ytCap").onclick = async () => {
 // ---------------------------------------------------------------- pętla klatek
 let outWin = null, outCv = null, outCtx = null;   // okno wyjścia na drugi monitor
 let frame = 0, head = 0, t0 = performance.now(), dispAspect = 4/3, outCrop = 1;
-const CRT_KEYS = ["crt", "crtBlur", "crtScan", "crtMask", "crtCurve", "crtGlow", "crtVig", "crtGap", "monBri", "monCon", "monSat", "monSharp"];
-const US = {}; for (const n of ["sc", "crtLines", ...CRT_KEYS]) US[n] = gl.getUniformLocation(pShow, n);
+const CRT_KEYS = ["crt", "crtBlur", "crtScan", "crtMask", "crtCurve", "crtGlow", "crtVig", "crtGap", "crtLineCurve", "crtMaskType", "crtPitch", "monBri", "monCon", "monSat", "monSharp"];
+const US = {}; for (const n of ["sc", "scr", "crtLines", ...CRT_KEYS]) US[n] = gl.getUniformLocation(pShow, n);
 const liveEl = () => V.inp === 1 ? video : V.inp === 2 ? camVid : null;
 function liveScale() {                       // wejście wypełnia kadr (nadmiar ucinany), bez rozciągania
   const el = liveEl();
@@ -1300,7 +1375,7 @@ function step() {
     head = writeIdx;
   }
   gl.useProgram(pShow);
-  gl.uniform2f(US.sc, 1, outCrop);
+  gl.uniform2f(US.sc, 1, outCrop); gl.uniform2f(US.scr, cv.width, cv.height);
   for (const k of CRT_KEYS) gl.uniform1f(US[k], EV[k]);
   gl.uniform1f(US.crtLines, Math.max(2, Math.round(cv.height / 288 * EV.crtLineW)));   // wysokość linii w pikselach
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ring[head]);
@@ -1920,6 +1995,11 @@ document.getElementById("pfImp").onchange = async e => {
 // Amount działa w skali suwaka (te same krzywe co gałka), 1 = cały zakres.
 const LFO_SHAPES = ["sinus", "trójkąt", "piła", "kwadrat", "losowy S&H", "losowy płynny"];
 const MOD_TARGETS = P.filter(([k, , , , , st]) => st < 1 && !FILM_KEYS.includes(k) && (U[k] || US[k] || k === "crtLineW")).map(p => p[0]);
+// cele w figurach: "f<nr>.<pole>", np. f0.size = figura 1, rozmiar
+const FIG_TG = [["size", "Rozmiar"], ["cx", "Środek X"], ["cy", "Środek Y"], ["ax", "Ruch X"], ["ay", "Ruch Y"], ["spd", "Tempo"],
+  ["rot", "Obrót"], ["kat", "Kąt"], ["pulse", "Puls"], ["light", "Jasność"], ["hue", "Odcień"]];
+const figTg = k => /^f(\d{1,2})\.(\w+)$/.exec(k);
+const isTarget = k => MOD_TARGETS.includes(k) || (!!figTg(k) && FIG_TG.some(f => f[0] === figTg(k)[2]));
 let EV = V, mods = [], modRT = new Map(), modSlots = Array(8).fill(null);
 function newMod(type) {
   return { type, on: true, shape: 0, rate: .5, uni: false, phase: 0,
@@ -1933,7 +2013,7 @@ function cleanMods(arr) {
     m.on = x.on !== false; m.uni = !!x.uni;
     num("shape", 0, LFO_SHAPES.length - 1); m.shape = Math.round(m.shape); num("rate", .01, 30); num("phase", 0, 1);
     num("lo", 20, 20000); num("hi", 20, 20000); num("thr", -80, 0); num("rng", 1, 80); num("att", 0, 2000); num("rel", 0, 5000);
-    m.tg = (Array.isArray(x.tg) ? x.tg : []).filter(t => t && MOD_TARGETS.includes(t.k) && isFinite(t.a)).slice(0, 8)
+    m.tg = (Array.isArray(x.tg) ? x.tg : []).filter(t => t && isTarget(t.k) && isFinite(t.a)).slice(0, 8)
       .map(t => ({ k: t.k, a: Math.max(-1, Math.min(1, +t.a)) }));
     out.push(m);
   }
@@ -1982,8 +2062,8 @@ function dropRT(m) { const rt = modRT.get(m); if (rt && rt.hp) { try { asrc && a
 let modLastT = null, modKeysOn = "";
 function modTick() {
   const now = performance.now(), dt = modLastT == null ? 0 : Math.min(.1, (now - modLastT) / 1000); modLastT = now;
-  if (!mods.length) { EV = V; if (modKeysOn) markMods(new Set()); return; }
-  const ev = { ...V }, used = new Set();
+  if (!mods.length) { EV = V; figMod = []; if (modKeysOn) markMods(new Set()); return; }
+  const ev = { ...V }, used = new Set(), fm = [];
   for (const m of mods) {
     let rt = modRT.get(m); if (!rt) { rt = { ph: m.phase, r0: 0, r1: Math.random() * 2 - 1, env: 0, db: -100 }; modRT.set(m, rt); }
     let v = 0;
@@ -2009,22 +2089,38 @@ function modTick() {
       if (rt.dbEl) rt.dbEl.textContent = actx && asrc ? (rt.db < -99 ? "-∞" : rt.db.toFixed(0)) + " dB" : "audio wył."; }
     if (!m.on) continue;
     for (const t of m.tg) {
+      const f = figTg(t.k);
+      if (f) { const i = +f[1], k = f[2], r = FIG_RANGE[k]; if (!t.a || !r || !genObjs[i]) continue;
+        (fm[i] ||= {})[k] = (fm[i][k] || 0) + v * t.a * (r[1] - r[0]); used.add(t.k); continue; }
       const s = inputs[t.k]; if (!s || !t.a) continue;
       const pos = s.toPos(ev[t.k]) + v * t.a * (s.imx - s.imn);
       ev[t.k] = s.toVal(Math.max(s.imn, Math.min(s.imx, pos))); used.add(t.k);
     }
   }
-  EV = ev; markMods(used);
+  EV = ev; figMod = fm; markMods(used);
 }
 function markMods(used) {                    // niebieska etykieta = parametr modulowany
   const key = [...used].sort().join(","); if (key === modKeysOn) return; modKeysOn = key;
   for (const k in inputs) inputs[k].inp.parentElement.classList.toggle("modded", used.has(k));
+  markFigMods();
+}
+function markFigMods() {                     // te same oznaczenia w edytorze figur
+  const used = new Set(modKeysOn ? modKeysOn.split(",") : []);
+  [...objList.children].forEach((el, i) => el.querySelectorAll("input[data-k]").forEach(r =>
+    r.parentElement.classList.toggle("modded", used.has(`f${i}.${r.dataset.k}`) || (r.dataset.k === "hueSpd" && used.has(`f${i}.hue`)))));
 }
 
 // --- edytor źródeł
 const modListEl = document.getElementById("modList");
-const tgLabel = k => { const p = P.find(p => p[0] === k); return `${p[6].replace(/ \(.*/, "")}: ${p[1]}`; };
-const tgOpts = sel => MOD_TARGETS.map(k => `<option value="${k}"${k === sel ? " selected" : ""}>${esc(tgLabel(k))}</option>`).join("");
+const tgLabel = k => { const f = figTg(k); if (f) return `Figura ${+f[1] + 1}: ${FIG_TG.find(x => x[0] === f[2])[1]}`;
+  const p = P.find(p => p[0] === k); return `${p[6].replace(/ \(.*/, "")}: ${p[1]}`; };
+const tgOpts = sel => {
+  const o = k => `<option value="${k}"${k === sel ? " selected" : ""}>${esc(tgLabel(k))}</option>`;
+  const fs = figTg(sel), n = Math.max(genObjs.length, fs ? +fs[1] + 1 : 0);
+  let h = MOD_TARGETS.map(o).join("");
+  for (let i = 0; i < n; i++) h += `<optgroup label="Figura ${i + 1}${genObjs[i] ? " · " + esc(genObjs[i].type) : " (brak)"}">${FIG_TG.map(f => o(`f${i}.${f[0]}`)).join("")}</optgroup>`;
+  return h;
+};
 function modRow(lab, cls, mn, mx, st, val, fmt) {
   return `<div class="row"><label>${lab}</label><input type="range" class="${cls}" min="${mn}" max="${mx}" step="${st}" value="${val}"><span>${fmt(val)}</span></div>`;
 }
@@ -2056,7 +2152,10 @@ function renderMods() {
     const tgEl = el.querySelector(".tgs");
     const drawTg = () => {
       tgEl.innerHTML = m.tg.map((t, j) => `<div class="tg"><select data-j="${j}">${tgOpts(t.k)}</select><input type="range" data-j="${j}" min="-1" max="1" step="0.005" value="${t.a}" title="Amount (dwuklik = 0)"><span>${t.a.toFixed(2)}</span><button data-x="${j}">×</button></div>`).join("");
-      tgEl.querySelectorAll("select").forEach(s => s.onchange = () => { m.tg[+s.dataset.j].k = s.value; saveMods(); });
+      tgEl.querySelectorAll("select").forEach(s => {
+        s.onchange = () => { m.tg[+s.dataset.j].k = s.value; saveMods(); };
+        s.onfocus = () => { if (s.querySelectorAll("optgroup").length < genObjs.length) s.innerHTML = tgOpts(s.value); };   // doszły figury
+      });
       tgEl.querySelectorAll("input").forEach(r => {
         r.oninput = () => { m.tg[+r.dataset.j].a = +r.value; r.nextElementSibling.textContent = (+r.value).toFixed(2); saveMods(); };
         r.ondblclick = () => { r.value = 0; r.oninput(); };
