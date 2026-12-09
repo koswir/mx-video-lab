@@ -65,6 +65,7 @@
     columns:250px; column-gap:16px; column-fill:auto; font-size:11px; }
   body.ctl #ui::before { content:""; display:block; height:var(--pvh, 200px); }
   body.ctl #tabCrt, body.ctl #tabShapes { break-before:column; }
+  .thumb { display:block; position:static; width:100%; max-width:100%; height:auto; aspect-ratio:4/3; background:#000; margin:3px 0; border:1px solid #333; box-sizing:border-box; break-inside:avoid; }
   body.ctl #ui > h1, body.ctl .tabs, body.ctl #ui .note, body.ctl #mmView { display:none; }
   body.ctl #ui > div[hidden] { display:block !important; }
   body.ctl #tabClips::before, body.ctl #tabCrt::before, body.ctl #tabShapes::before { display:block; font-size:12px; font-weight:bold; color:#4c8; margin:10px 0 2px; }
@@ -152,6 +153,7 @@
   <div><button id="ytCap" disabled>Przechwyć YouTube…</button></div>
   <div id="ytBox"></div>
   <h2>Transport i sceny klipów</h2>
+  <canvas class="thumb" id="clipThumb" title="Podgląd wejścia (bez efektów)"></canvas>
   <div><button id="play">⏯ Play / pauza</button><button class="learn" data-act="play" title="MIDI learn">●</button> <span id="tm">--:--</span></div>
   <div id="filmSliders"></div>
   <div><button id="arm" title="Następne kliknięcie sceny zapisze w niej aktualne miejsce i prędkość">✎ Zapisz do sceny</button><button class="learn" data-act="arm" title="MIDI learn">●</button>
@@ -162,6 +164,7 @@
   <div><label><button type="button" onclick="this.nextElementSibling.click()">+ Dodaj maski…</button><input type="file" id="maskFile" accept="image/*,video/*" multiple hidden></label>
   <span class="note">klik = maska + tryb wipe</span></div>
   <div class="list" id="maskList"></div>
+  <canvas class="thumb" id="maskThumb" title="Podgląd maski"></canvas>
   <div><button id="mplay">⏯ Maska play / pauza</button><button class="learn" data-act="mplay" title="MIDI learn">●</button> <span id="mtm">--:--</span></div>
   <div id="maskSliders"></div>
   <div><label class="ck"><input type="checkbox" class="sync" data-set="mask"> sync z masterem</label>
@@ -1070,7 +1073,7 @@ function step() {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ring[head]);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  outTick();
+  outTick(); thumbTick();
   requestAnimationFrame(step);
 }
 
@@ -1497,6 +1500,23 @@ function outTick() {
   const k = Math.min(W2 / cv.width, H2 / cv.height), w = Math.round(cv.width * k), h = Math.round(cv.height * k);
   outCtx.fillStyle = "#000"; outCtx.fillRect(0, 0, W2, H2);
   outCtx.drawImage(cv, (W2 - w) >> 1, (H2 - h) >> 1, w, h);
+}
+// miniatury w control layout: surowy klip/wejście i maska, ta sama klatka co w pętli (tylko kopia, bez dekodowania)
+const thumbs = [["clipThumb", () => srcSel.value !== "gen" && srcSel.value !== "black" && camOn && video.readyState >= 2 ? video : null],
+                ["maskThumb", () => maskVid && maskVid.readyState >= 2 ? maskVid : hasMask && maskCur >= 0 && masks[maskCur].img?.naturalWidth ? masks[maskCur].img : null]]
+  .map(([id, src]) => { const c = document.getElementById(id); return { c, x: c.getContext("2d", { alpha: false }), src }; });
+function thumbTick() {
+  if (!document.body.classList.contains("ctl") && document.getElementById("tabClips").hidden) return;   // tylko gdy widać
+  for (const t of thumbs) {
+    const w = Math.round(Math.min(t.c.parentElement.clientWidth, 400) * (devicePixelRatio || 1)), h = Math.round(w * 3 / 4);
+    if (!w) continue;
+    if (t.c.width !== w || t.c.height !== h) { t.c.width = w; t.c.height = h; }
+    t.x.fillStyle = "#000"; t.x.fillRect(0, 0, w, h);
+    const s = t.src(); if (!s) continue;
+    const sw = s.videoWidth || s.naturalWidth, sh = s.videoHeight || s.naturalHeight; if (!sw || !sh) continue;
+    const k = Math.min(w / sw, h / sh), dw = sw * k, dh = sh * k;
+    t.x.drawImage(s, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  }
 }
 const ctlBtn = document.getElementById("ctlBtn");
 function ctlFit() {                          // podgląd = szerokość pierwszej kolumny panelu, 4:3

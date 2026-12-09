@@ -180,6 +180,9 @@ Pady MIDI: nuty 60–67.
 
 W zakładce **Klipy** dodajesz naraz kilka plików wideo (K1, K2…) i kilka masek, obrazów albo wideo (M1, M2…).
 Klik na pozycji odpala klip albo włącza maskę w trybie wipe, a × usuwa ją z listy.
+Nad transportem klipu i pod listą masek są małe podglądy: surowe wejście (bez efektów pętli) i aktualna maska.
+Widać je w zakładce Klipy i w Control layout. Rysują się tylko wtedy, gdy są na ekranie, i kopiują gotową klatkę,
+więc praktycznie nie obciążają komputera.
 
 Scena klipu pamięta **który klip**, moment i prędkość. Odpalenie sceny z innego klipu przełącza klip i skacze
 w zapisane miejsce. Tak samo scena maski pamięta plik maski, a dla wideo także moment i prędkość.
