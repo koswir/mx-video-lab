@@ -178,6 +178,7 @@
   </div>
   <div id="tabShapes" hidden>
     <div class="note" style="margin-top:0">Figury generatora (wejście „generator”). Zmiany widać od razu.</div>
+    <div><label class="ck" title="Figury rysują się na klipie / YouTube / kamerze zamiast na czarnym tle. Sceny figur nie przełączają wtedy wejścia."><input type="checkbox" id="figOver"> Figury na klipie (nakładka na wideo)</label></div>
     <div>
       <button id="objAdd">+ Dodaj figurę</button>
       <button id="objStopAll">⏸ Zatrzymaj wszystkie</button>
@@ -603,9 +604,14 @@ function genPath(o, r) {
   }
 }
 function objColor(o) { return `hsl(${((o.hue + o.lt * o.hueSpd) % 360 + 360) % 360},${o.sat}%,${o.light}%)`; }
-function drawGen(t) {
+function drawGen(t, bg = null) {
   const dt = genLastT == null ? 0 : Math.min(.1, t - genLastT); genLastT = t;
   g2.fillStyle = "#000"; g2.fillRect(0, 0, W, H);
+  if (bg) {                                   // tło = klip, wykadrowany tak jak zwykłe wejście (wypełnia kadr, bez rozciągania)
+    const sw = bg.videoWidth, sh = bg.videoHeight, a = sw / sh, d = dispAspect;
+    const cw = a > d ? sh * d : sw, ch = a > d ? sh : sw / d;
+    g2.drawImage(bg, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, W, H);
+  }
   g2.save(); g2.translate(W/2, 0); g2.scale((W/H) / dispAspect, 1); g2.translate(-W/2, 0); // figury bez zniekształceń przy każdych proporcjach
   for (const o of genObjs) {
     if (!o.stopped) o.lt += dt * o.spd;
@@ -775,10 +781,15 @@ function figHit(i, forceSave = false) {
   }
   figRecall(i);
 }
-function figRecall(i) {
+let figOver = store.get("mxfbFigOver") === "1";
+const figOverEl = document.getElementById("figOver");
+figOverEl.checked = figOver;
+figOverEl.onchange = () => { figOver = figOverEl.checked; store.set("mxfbFigOver", figOver ? "1" : "");
+  msg(figOver ? "Figury rysują się na klipie (wybierz klip, YouTube albo kamerę jako wejście)." : "Figury tylko na wejściu „generator”."); };
+function figRecall(i, fromMaster = false) {   // master nigdy nie przełącza wejścia: klip i figury mogą iść razem
   if (!figScenes[i]) return;
   genObjs = figScenes[i].map(o => ({ ...o })); renderObjs(); flash(figBtns[i]);
-  if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); }
+  if (!fromMaster && !figOver && srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); }
 }
 figBtns.forEach((b, i) => {
   b.onclick = e => figHit(i, e.shiftKey);
@@ -1033,7 +1044,7 @@ const CRT_KEYS = ["crt", "crtBlur", "crtScan", "crtMask", "crtCurve", "crtGlow",
 const US = {}; for (const n of ["sc", "crtLines", ...CRT_KEYS]) US[n] = gl.getUniformLocation(pShow, n);
 function liveScale() {                       // wejście wypełnia kadr (nadmiar ucinany), bez rozciągania
   const src = srcSel.value;
-  if (src === "gen" || src === "black" || !video.videoWidth) return [1, 1];
+  if (src === "gen" || src === "black" || figOver || !video.videoWidth) return [1, 1];
   const a = video.videoWidth / video.videoHeight, d = dispAspect;
   return a > d ? [d / a, 1] : [1, a / d];
 }
@@ -1043,6 +1054,9 @@ function step() {
   gl.bindTexture(gl.TEXTURE_2D, liveTex);
   if (src === "gen") { drawGen(t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); liveW = W; liveH = H; }
   else if (src === "black") { g2.fillStyle = "#000"; g2.fillRect(0,0,W,H); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); liveW = W; liveH = H; }
+  else if (camOn && video.readyState >= 2 && figOver && video.videoWidth) {   // figury na klipie
+    drawGen(t, video); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); liveW = W; liveH = H;
+  }
   else if (camOn && video.readyState >= 2) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, video); liveW = video.videoWidth; liveH = video.videoHeight;
   }
@@ -1450,7 +1464,7 @@ function masterHit(i) {
   if (sync.preset) presetBank.recall(i);
   if (sync.video) sceneRecall(i);
   if (sync.mask) maskBank.recall(i);
-  if (sync.fig) figRecall(i);
+  if (sync.fig) figRecall(i, true);
   flash(masterBtns[i]);
 }
 masterBtns.forEach((b, i) => b.onclick = () => masterHit(i));
@@ -1579,7 +1593,7 @@ function downloadJSON(obj, name) {
 document.getElementById("pfPreset").onclick = () => downloadJSON({ format: "mx-video-lab preset", version: 1, sliders: sliderSnap() }, `mx-preset-${stamp()}.json`);
 document.getElementById("pfProject").onclick = () => downloadJSON({
   format: "mx-video-lab project", version: 1, sliders: sliderSnap(),
-  shapes: genObjs, scenePresets: presetSlots, clipScenes: scenes, maskScenes, figScenes, shapePresets,
+  shapes: genObjs, scenePresets: presetSlots, clipScenes: scenes, maskScenes, figScenes, shapePresets, figOver,
   sync, keyColor: keyIn.value, midi: midiMapObj("projekt"),
 }, `mx-projekt-${stamp()}.json`);
 const isNum = x => typeof x === "number" && isFinite(x);
@@ -1605,6 +1619,7 @@ function applyProject(d) {
     store.set("mxfbSync", JSON.stringify(sync)); done.push("sync");
   }
   if (/^#[0-9a-f]{6}$/i.test(d.keyColor || "")) setKey(d.keyColor);
+  if (typeof d.figOver === "boolean") { figOverEl.checked = d.figOver; figOverEl.onchange(); }
   if (d.midi && (d.midi.controls?.length || d.midi.buttons?.length) && confirm("Projekt zawiera mapę MIDI. Wczytać ją też? (Zastąpi Twoje obecne przypisania.)")) {
     applyMidiMap(d.midi); done.push("mapa MIDI");
   }
