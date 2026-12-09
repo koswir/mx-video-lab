@@ -33,6 +33,15 @@ gwiazdy, krzyże) z losowymi kolorami, ruchem, obrotem i pulsowaniem. Przy każd
 zestaw jest inny. Nowy wylosujesz przyciskiem „Losuj figury”, klawiszem `G` albo padem MIDI
 (kropka ● obok przycisku). Tło zostaje czarne, żeby luma key miał co wycinać.
 
+**Zakładka „Figury”** (przełącznik na górze panelu) to edytor figur generatora:
+- przy każdej figurze: kształt, kolor, rozmiar, środek X/Y, zasięg ruchu X/Y, tempo, obrót, puls,
+  zmiana koloru w czasie, jasność, kontur i jego grubość,
+- **⏸** zatrzymuje jedną figurę w miejscu (pozostałe dalej się ruszają), **✕** ją usuwa,
+- **+ Dodaj figurę** (nowa stoi na środku, ruch ustawisz suwakami), **Zatrzymaj / Wznów wszystkie**,
+  **Losuj figury**.
+
+![Zakładka Figury](docs/figury.png)
+
 ### Tryby miksera, kształty wipe i klucze
 
 Suwak **Tryb**: mix, luma key, wipe, odwrócony luma key, chroma key.
@@ -41,7 +50,7 @@ Suwak **Tryb**: mix, luma key, wipe, odwrócony luma key, chroma key.
   ukos, żaluzje, zegar i maska z pliku. Do tego miękkość krawędzi i odwrócenie. Joystick przesuwa
   środek kształtu.
   **Losuj wipe** (klawisz `W` albo pad MIDI) losuje kształt, miękkość, odwrócenie i środek, i przełącza
-  na tryb wipe. Zwykłe „Losuj” w trybie wipe też zmienia kształt.
+  na tryb wipe. Główne „Losuj” też zawsze losuje wipe, ale trybu nie zmienia.
 - **Maska z pliku** (obraz albo wideo, np. czarno-biały gradient): jasność maski mówi, w jakiej
   kolejności obraz przechodzi w pętlę. Ciemne miejsca przechodzą pierwsze, jasne ostatnie. Wideo maski
   gra w pętli.

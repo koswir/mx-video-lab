@@ -30,6 +30,18 @@
   input[type=text] { background:#222; color:#ddd; border:1px solid #333; border-radius:3px; padding:3px 6px; font:inherit; }
   #ui { width:300px; overflow-y:auto; padding:10px 12px; background:#111; border-left:1px solid #222; }
   h1 { font-size:13px; margin:0 0 8px; }
+  .tabs { display:flex; gap:4px; margin:0 0 8px; }
+  .tabs button { flex:1; margin:0; padding:5px; }
+  .tabs button.on { background:#3a3a3a; border-color:#666; color:#fff; }
+  .obj { border:1px solid #2a2a2a; border-radius:4px; padding:6px; margin:6px 0; background:#161616; }
+  .obj.stopped { border-color:#f80; }
+  .obj-h { display:flex; gap:4px; align-items:center; margin-bottom:4px; }
+  .obj-h b { width:22px; color:#888; }
+  .obj-h select { flex:1; min-width:0; }
+  .obj-h input[type=color] { width:30px; height:22px; padding:0; border:1px solid #333; background:#222; }
+  .obj-h button { margin:0; padding:2px 7px; }
+  .obj .row { grid-template-columns:84px 1fr 40px; margin:1px 0; }
+  .obj label.ck { display:inline-flex; gap:4px; align-items:center; margin-right:10px; color:#aaa; }
   h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#888; margin:14px 0 4px; }
   .row { display:grid; grid-template-columns:96px 1fr 52px 18px; gap:4px; align-items:center; margin:3px 0; }
   .row input[type=range] { width:100%; }
@@ -45,6 +57,8 @@
 <div id="view"><div id="yt"><div id="ytPlayer"></div></div><div id="cover"></div><canvas id="c" width="960" height="720"></canvas></div>
 <div id="ui">
   <h1>MX feedback — pętla PROGRAM OUT → SOURCE</h1>
+  <div class="tabs"><button data-tab="tabMain" class="on">Mikser</button><button data-tab="tabShapes">Figury</button></div>
+  <div id="tabMain">
   <div>
     <select id="src"><option value="gen">Wejście: generator</option><option value="black">Wejście: czarne</option></select>
     <button id="cam">Kamera / grabber…</button>
@@ -94,6 +108,16 @@
     Skróty: <b>Spacja</b> play/pauza, <b>1–8</b> sceny (<b>Shift</b> = zapis), <b>N</b> nagrywanie, <b>C</b> CRT, <b>P</b> pipeta, <b>G</b> losuj figury, <b>W</b> losuj wipe, <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
   </div>
   <div class="note" id="midi">MIDI: …</div>
+  </div>
+  <div id="tabShapes" hidden>
+    <div class="note" style="margin-top:0">Figury generatora (wejście „generator”). Zmiany widać od razu.</div>
+    <div>
+      <button id="objAdd">+ Dodaj figurę</button>
+      <button id="objStopAll">⏸ Zatrzymaj wszystkie</button>
+      <button id="objRand">Losuj figury</button>
+    </div>
+    <div id="objList"></div>
+  </div>
 </div>
 
 <script>
@@ -419,23 +443,22 @@ const U = {}; for (const n of ["uLoop","uLive","uMask","keyCol","hasMask","pick"
 const gen = document.createElement("canvas"); gen.width = W; gen.height = H;
 const g2 = gen.getContext("2d");
 // Generator: losowy zestaw figur (inny przy każdym uruchomieniu, „Losuj figury” / klawisz G losuje nowy).
+// Każda figura ma własny czas (lt), więc można ją zatrzymać albo zmienić jej tempo osobno.
 const GEN_TYPES = ["koło", "pierścień", "prostokąt", "pasek", "trójkąt", "wielokąt", "gwiazda", "krzyż"];
-let genObjs = [];
+let genObjs = [], genLastT = null;
 function rnd(a, b) { return a + Math.random() * (b - a); }
-function randomGen() {
-  const n = 3 + Math.floor(Math.random() * 4);
-  genObjs = Array.from({ length: n }, () => {
-    const type = GEN_TYPES[Math.floor(Math.random() * GEN_TYPES.length)];
-    return {
-      type, size: rnd(25, 110), sides: 5 + Math.floor(Math.random() * 3),
-      ax: rnd(0, 260), ay: rnd(0, 180), fx: rnd(.1, .9), fy: rnd(.1, .9), px: rnd(0, 7), py: rnd(0, 7),
-      rot: rnd(-1.2, 1.2), rot0: rnd(0, 7), pulse: Math.random() < .4 ? rnd(.5, 3) : 0,
-      hue: rnd(0, 360), hueSpd: Math.random() < .5 ? rnd(-40, 40) : 0,
-      sat: Math.random() < .2 ? 0 : rnd(60, 100), light: rnd(45, 75),
-      outline: Math.random() < .3, lw: rnd(4, 14),
-    };
-  });
-  // tło zostaje czarne, żeby luma key miał co wycinać
+function newObj(type = GEN_TYPES[Math.floor(Math.random() * GEN_TYPES.length)]) {
+  return {
+    type, size: rnd(25, 110), sides: 5 + Math.floor(Math.random() * 3),
+    cx: 0, cy: 0, ax: rnd(0, 260), ay: rnd(0, 180), fx: rnd(.1, .9), fy: rnd(.1, .9), px: rnd(0, 7), py: rnd(0, 7),
+    spd: 1, rot: rnd(-1.2, 1.2), rot0: rnd(0, 7), pulse: Math.random() < .4 ? rnd(.5, 3) : 0,
+    hue: rnd(0, 360), hueSpd: Math.random() < .5 ? rnd(-40, 40) : 0,
+    sat: Math.random() < .2 ? 0 : rnd(60, 100), light: rnd(45, 75),
+    outline: Math.random() < .3, lw: rnd(4, 14), stopped: false, lt: rnd(0, 30),
+  };
+}
+function randomGen() {                       // tło zostaje czarne, żeby luma key miał co wycinać
+  genObjs = Array.from({ length: 3 + Math.floor(Math.random() * 4) }, () => newObj());
 }
 function genPath(o, r) {
   g2.beginPath();
@@ -452,15 +475,17 @@ function genPath(o, r) {
     g2.closePath();
   }
 }
+function objColor(o) { return `hsl(${((o.hue + o.lt * o.hueSpd) % 360 + 360) % 360},${o.sat}%,${o.light}%)`; }
 function drawGen(t) {
+  const dt = genLastT == null ? 0 : Math.min(.1, t - genLastT); genLastT = t;
   g2.fillStyle = "#000"; g2.fillRect(0, 0, W, H);
   g2.save(); g2.translate(W/2, 0); g2.scale((W/H) / dispAspect, 1); g2.translate(-W/2, 0); // figury bez zniekształceń przy każdych proporcjach
   for (const o of genObjs) {
-    const r = o.size * (o.pulse ? 1 + .25 * Math.sin(t * o.pulse) : 1);
-    const col = `hsl(${(o.hue + t * o.hueSpd) % 360},${o.sat}%,${o.light}%)`;
+    if (!o.stopped) o.lt += dt * o.spd;
+    const lt = o.lt, r = o.size * (o.pulse ? 1 + .25 * Math.sin(lt * o.pulse) : 1), col = objColor(o);
     g2.save();
-    g2.translate(W/2 + Math.sin(t * o.fx + o.px) * o.ax, H/2 + Math.cos(t * o.fy + o.py) * o.ay);
-    g2.rotate(o.rot0 + t * o.rot);
+    g2.translate(W/2 + o.cx * W/2 + Math.sin(lt * o.fx + o.px) * o.ax, H/2 - o.cy * H/2 + Math.cos(lt * o.fy + o.py) * o.ay);
+    g2.rotate(o.rot0 + lt * o.rot);
     genPath(o, r);
     if (o.type === "pierścień") { g2.strokeStyle = col; g2.lineWidth = Math.max(6, r * .28); g2.stroke(); }
     else if (o.outline && o.type !== "pasek" && o.type !== "krzyż") { g2.strokeStyle = col; g2.lineWidth = o.lw; g2.stroke(); }
@@ -470,6 +495,77 @@ function drawGen(t) {
   g2.restore();
 }
 randomGen();
+
+// ---------------------------------------------------------------- zakładki panelu
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  for (const id of ["tabMain", "tabShapes"]) document.getElementById(id).hidden = id !== b.dataset.tab;
+  if (b.dataset.tab === "tabShapes") renderObjs();
+});
+
+// ---------------------------------------------------------------- edytor figur
+// [pole, etykieta, min, max, krok]
+const OBJ_FIELDS = [
+  ["size", "Rozmiar", 5, 220, 1], ["cx", "Środek X", -1, 1, .01], ["cy", "Środek Y", -1, 1, .01],
+  ["ax", "Ruch X", 0, 360, 1], ["ay", "Ruch Y", 0, 288, 1], ["spd", "Tempo", 0, 3, .01],
+  ["rot", "Obrót", -3, 3, .01], ["pulse", "Puls", 0, 4, .01], ["hueSpd", "Zmiana koloru", -120, 120, 1],
+  ["light", "Jasność", 5, 95, 1],
+];
+const objList = document.getElementById("objList");
+function hslHex(h, s, l) {
+  s /= 100; l /= 100;
+  const f = n => { const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return "#" + [0, 8, 4].map(n => Math.round(f(n) * 255).toString(16).padStart(2, "0")).join("");
+}
+function hexHsl(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  let h = 0, s = 0;
+  if (d) {
+    s = d / (1 - Math.abs(2 * l - 1));
+    h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+  }
+  return [h, s * 100, l * 100];
+}
+function updStopAll() {
+  const all = genObjs.length && genObjs.every(o => o.stopped);
+  document.getElementById("objStopAll").textContent = all ? "▶ Wznów wszystkie" : "⏸ Zatrzymaj wszystkie";
+}
+function renderObjs() {
+  objList.textContent = "";
+  genObjs.forEach((o, i) => {
+    const el = document.createElement("div"); el.className = "obj" + (o.stopped ? " stopped" : "");
+    const opts = GEN_TYPES.map(t => `<option${t === o.type ? " selected" : ""}>${t}</option>`).join("");
+    el.innerHTML = `<div class="obj-h"><b>${i + 1}</b><select title="Kształt">${opts}</select>
+      <input type="color" title="Kolor" value="${hslHex((o.hue % 360 + 360) % 360, o.sat, o.light)}">
+      <button class="stop" title="Zatrzymaj / wznów tę figurę">${o.stopped ? "▶" : "⏸"}</button>
+      <button class="del" title="Usuń figurę">✕</button></div>` +
+      OBJ_FIELDS.map(([k, lab, mn, mx, st]) =>
+        `<div class="row"><label>${lab}</label><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${o[k]}"><span>${(+o[k]).toFixed(st < 1 ? 2 : 0)}</span></div>`).join("") +
+      `<div><label class="ck"><input type="checkbox" class="outl"${o.outline ? " checked" : ""}> kontur</label>
+       <label class="ck">grubość <input type="range" class="lw" min="1" max="30" step="1" value="${o.lw}" style="width:80px"></label></div>`;
+    el.querySelector("select").onchange = e => { o.type = e.target.value; };
+    el.querySelector("input[type=color]").oninput = e => { const [h, s, l] = hexHsl(e.target.value); o.hue = h; o.sat = s; o.light = l; o.hueSpd = 0;
+      const r = el.querySelector('input[data-k="hueSpd"]'); r.value = 0; r.nextElementSibling.textContent = "0";
+      const lr = el.querySelector('input[data-k="light"]'); lr.value = Math.round(l); lr.nextElementSibling.textContent = Math.round(l); };
+    el.querySelector(".stop").onclick = () => { o.stopped = !o.stopped; renderObjs(); };
+    el.querySelector(".del").onclick = () => { genObjs.splice(i, 1); renderObjs(); };
+    el.querySelectorAll("input[data-k]").forEach(r => r.oninput = () => {
+      o[r.dataset.k] = +r.value; r.nextElementSibling.textContent = (+r.value).toFixed(+r.step < 1 ? 2 : 0);
+    });
+    el.querySelector(".outl").onchange = e => { o.outline = e.target.checked; };
+    el.querySelector(".lw").oninput = e => { o.lw = +e.target.value; };
+    objList.appendChild(el);
+  });
+  updStopAll();
+}
+document.getElementById("objAdd").onclick = () => { const o = newObj(); o.ax = o.ay = 0; genObjs.push(o); renderObjs(); objList.lastChild.scrollIntoView({ block: "nearest" }); };
+document.getElementById("objStopAll").onclick = () => {
+  const stop = !genObjs.every(o => o.stopped); genObjs.forEach(o => o.stopped = stop); renderObjs();
+};
+document.getElementById("objRand").onclick = () => { randomGen(); renderObjs(); };
+renderObjs();
 const msgEl = document.getElementById("msg");
 function msg(t) { msgEl.textContent = t; }
 const video = document.createElement("video"); video.muted = true; video.playsInline = true;
@@ -768,7 +864,7 @@ freezeBtn.onclick = toggleFreeze;
 function runAct(a) {
   if (a.startsWith("scene")) return sceneHit(+a.slice(5));
   ({ play: () => media.toggle(), clear: clearLoop, freeze: toggleFreeze, rec: toggleRec, arm: () => toggleArm(),
-     crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, gen: () => { randomGen(); if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); } } })[a]?.();
+     crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, gen: () => { randomGen(); renderObjs(); if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); } } })[a]?.();
 }
 refreshActMarks();
 
@@ -846,7 +942,10 @@ document.getElementById("rand").onclick = () => {
     const s = inputs[k]; const mid = (s.imn + s.imx) / 2, span = (s.imx - s.imn) / 2;
     setPos(k, mid + span * (Math.random()*2 - 1) * .5);
   }
-  if (V.mode === 2) randomShape();              // w trybie wipe losuje też kształt
+  randomShape();                                // wipe losuje się zawsze (tryb zostaje bez zmian)
+  setParam("wipeSoft", Math.random() < .5 ? 0 : Math.random() * .12);
+  setParam("wipeInv", Math.random() < .5 ? 0 : 1);
+  setParam("joyX", (Math.random() * 2 - 1) * .4); setParam("joyY", (Math.random() * 2 - 1) * .4);
 };
 const FILM_KEYS = ["pos", "speed"];
 document.getElementById("save").onclick = () => store.set("mxfbPreset", JSON.stringify(V));
