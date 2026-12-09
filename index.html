@@ -22,7 +22,7 @@
   .scene small { color:#888; font-size:10px; white-space:nowrap; }
   .scene.set { border-color:#4c8; } .scene.hit { background:#4c8; color:#000; }
   #arm.on, #freezeBtn.on { background:#f80; color:#000; }
-  #rec.on { background:#d22; color:#fff; }
+  #rec.on { background:#d22; color:#fff; } #outBtn.on { background:#2a6; color:#000; }
   #recLinks a { display:block; color:#8cf; margin:3px 0; word-break:break-all; }
   #msg { color:#fc6; font-size:11px; margin-top:6px; min-height:1em; }
   #pick.on { background:#f80; color:#000; } #view.picking canvas { cursor:crosshair; }
@@ -79,6 +79,7 @@
     <button id="genRand" title="Nowy losowy zestaw figur w generatorze (klawisz G)">Losuj figury</button><button class="learn" data-act="gen" title="MIDI learn">●</button>
     <button id="wipeRand" title="Losowy kształt, miękkość, odwrócenie i środek wipe (klawisz W)">Losuj wipe</button><button class="learn" data-act="wipe" title="MIDI learn">●</button>
     <button id="full">Pełny ekran</button>
+    <button id="outBtn" title="Osobne okno z samym obrazem na drugi monitor / HDMI (klawisz O). Panel zostaje tutaj.">🖥 Wyjście na 2. monitor</button><button class="learn" data-act="out" title="MIDI learn">●</button>
   </div>
   <h2>Master</h2>
   <div class="scenes" id="masters"></div>
@@ -113,7 +114,7 @@
   <div class="note">
     Kropka przy suwaku = MIDI learn: kliknij, potem rusz gałką w kontrolerze.<br>
     Pady MIDI: 36–43 sceny klipów, 44–51 figury, 52–59 maski, 60–67 sceny całości, 68–75 master. Kropką ● przy przycisku przypiszesz inną nutę lub CC.<br>
-    Skróty: <b>Spacja</b> play/pauza, <b>1–8</b> sceny (<b>Shift</b> = zapis), <b>N</b> nagrywanie, <b>C</b> CRT, <b>P</b> pipeta, <b>G</b> losuj figury, <b>W</b> losuj wipe, <b>Z</b> następny zestaw figur, <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
+    Skróty: <b>Spacja</b> play/pauza, <b>1–8</b> sceny (<b>Shift</b> = zapis), <b>N</b> nagrywanie, <b>C</b> CRT, <b>P</b> pipeta, <b>G</b> losuj figury, <b>W</b> losuj wipe, <b>Z</b> następny zestaw figur, <b>F</b> pełny ekran, <b>O</b> wyjście na 2. monitor, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
   </div>
   <h2>Mapa MIDI</h2>
   <div class="note" style="margin-top:0">Która nuta odpala którą scenę i która gałka (CC) rusza którym suwakiem. Zapisuje się sama w przeglądarce. Tu możesz ją zapisać pod nazwą, pobrać do pliku .json albo wczytać z pliku.</div>
@@ -782,7 +783,7 @@ function useFile() { stopCam(); video.srcObject = null; video.src = fileURL; vid
 
 document.getElementById("cam").onclick = async () => {
   try {
-    const st = await navigator.mediaDevices.getUserMedia({ video: { width: 720, height: 576 } });
+    const st = await navigator.mediaDevices.getUserMedia({ video: { width: 720, height: 576, frameRate: { ideal: 50 } } });
     useStream(st); setMedia(null);
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
     srcSel.querySelectorAll("option[data-dev]").forEach(o => o.remove());
@@ -796,7 +797,7 @@ srcSel.onchange = async () => {
   if (v === "file") { if (fileURL) { useFile(); setMedia("file"); } return; }
   if (v === "yt") { if (ytStream) { useStream(ytStream); setMedia("yt"); } return; }
   try {
-    useStream(await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: v }, width: 720, height: 576 } }));
+    useStream(await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: v }, width: 720, height: 576, frameRate: { ideal: 50 } } }));
     setMedia(null);
   } catch (e) { msg("Nie udało się otworzyć kamery: " + e.name); }
 };
@@ -1007,6 +1008,7 @@ document.getElementById("ytCap").onclick = async () => {
 };
 
 // ---------------------------------------------------------------- pętla klatek
+let outWin = null, outCv = null, outCtx = null;   // okno wyjścia na drugi monitor
 let frame = 0, head = 0, t0 = performance.now(), dispAspect = 4/3, outCrop = 1;
 const CRT_KEYS = ["crt", "crtBlur", "crtScan", "crtMask", "crtCurve", "crtGlow", "crtVig", "crtGap", "monBri", "monCon", "monSat", "monSharp"];
 const US = {}; for (const n of ["sc", "crtLines", ...CRT_KEYS]) US[n] = gl.getUniformLocation(pShow, n);
@@ -1052,6 +1054,7 @@ function step() {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ring[head]);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  outTick();
   requestAnimationFrame(step);
 }
 
@@ -1062,14 +1065,17 @@ const arSel = document.getElementById("ar");
 arSel.value = store.get("mxfbAR") || "4:3";
 function layout() {
   const vw = viewEl.clientWidth, vh = viewEl.clientHeight; if (!vw || !vh) return;
+  const out = outWin && !outWin.closed ? outWin : null;          // okno wyjścia wyznacza rozdzielczość obrazu
+  const tw = out ? out.innerWidth : vw, th = out ? out.innerHeight : vh, tdpr = out ? out.devicePixelRatio || 1 : devicePixelRatio || 1;
   const m = arSel.value;
-  dispAspect = { "4:3": 4/3, "16:9": 16/9, "crop": 4/3, "5:4": 5/4, "fill": vw/vh }[m] || 4/3;
+  dispAspect = { "4:3": 4/3, "16:9": 16/9, "crop": 4/3, "5:4": 5/4, "fill": tw/th }[m] || 4/3;
   outCrop = m === "crop" ? .75 : 1;                 // 4:3 przycięte do 16:9 = środkowe 75% wysokości
   const r = rec ? cv.width / cv.height : (m === "crop" ? 16/9 : dispAspect);
   const w = Math.min(vw, vh * r), h = w / r;
   if (!rec) {                                       // w trakcie nagrywania rozmiar wyjścia się nie zmienia
-    const k = Math.min(devicePixelRatio || 1, 2160 / h);
-    const ow = Math.round(w * k / 2) * 2, oh = Math.round(h * k / 2) * 2;
+    const tW = Math.min(tw, th * r), tH = tW / r;
+    const k = Math.min(tdpr, 2160 / tH);
+    const ow = Math.round(tW * k / 2) * 2, oh = Math.round(tH * k / 2) * 2;
     if (cv.width !== ow || cv.height !== oh) { cv.width = ow; cv.height = oh; }
   }
   Object.assign(cv.style, { width: w + "px", height: h + "px", left: (vw - w)/2 + "px", top: (vh - h)/2 + "px" });
@@ -1122,13 +1128,13 @@ function runAct(a) {
   if (/^pre\d$/.test(a)) return presetBank.hit(+a.slice(3));
   if (/^master\d$/.test(a)) return masterHit(+a.slice(6));
   ({ play: () => media.toggle(), clear: clearLoop, freeze: toggleFreeze, rec: toggleRec, arm: () => toggleArm(),
-     mplay: maskToggle, crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, presNext: nextPreset, gen: () => { randomGen(); renderObjs(); if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); } } })[a]?.();
+     mplay: maskToggle, out: () => outBtn.onclick(), crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, presNext: nextPreset, gen: () => { randomGen(); renderObjs(); if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); } } })[a]?.();
 }
 refreshActMarks();
 
 // ---------------------------------------------------------------- mapy MIDI: nazwane, plik .json
 // W pliku kanał "ch" to 1–16 (brak = dowolny kanał), nuta jako liczba (36) albo nazwa ("C1", "F#2"; C1 = 36).
-const ACT_NAMES = { play: "Play/pauza klipu", clear: "Wyczyść pętlę", freeze: "Freeze", rec: "Nagrywanie", arm: "Zapisz do sceny",
+const ACT_NAMES = { out: "Wyjście na 2. monitor", play: "Play/pauza klipu", clear: "Wyczyść pętlę", freeze: "Freeze", rec: "Nagrywanie", arm: "Zapisz do sceny",
   mplay: "Maska play/pauza", crt: "CRT wł/wył", wipe: "Losuj wipe", presNext: "Następny zestaw figur", gen: "Losuj figury" };
 const ACT_SETS = { scene: "Scena klipu", fig: "Scena figur", mask: "Scena maski", pre: "Scena całości", master: "Master" };
 function actLabel(a) { const m = a.match(/^(scene|fig|mask|pre|master)([0-7])$/); return m ? `${ACT_SETS[m[1]]} ${+m[2] + 1}` : ACT_NAMES[a] || null; }
@@ -1433,6 +1439,52 @@ refreshActMarks();
 
 document.getElementById("reset").onclick = clearLoop;
 document.getElementById("genRand").onclick = () => runAct("gen");
+// ---------------------------------------------------------------- wyjście na drugi monitor (osobne okno)
+// Obraz liczony jest raz, w rozdzielczości okna wyjścia, i kopiowany do niego co klatkę. Panel zostaje w tym oknie.
+const outBtn = document.getElementById("outBtn");
+const OUT_HTML = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>MX feedback — wyjście</title><style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}canvas{display:block;width:100%;height:100%}
+#h{position:fixed;left:0;right:0;top:40%;text-align:center;color:#aaa;font:16px system-ui,sans-serif;transition:opacity 1s;cursor:default}
+</style></head><body><canvas></canvas><div id="h">Dwuklik = pełny ekran na tym monitorze. Esc = wyjście z pełnego ekranu.<br>Sterowanie zostaje w głównym oknie.</div></body></html>`;
+function outSetup(w) {
+  w.document.open(); w.document.write(OUT_HTML); w.document.close();
+  outCv = w.document.querySelector("canvas"); outCtx = outCv.getContext("2d", { alpha: false });
+  const h = w.document.getElementById("h");
+  setTimeout(() => { if (h) h.style.opacity = 0; }, 4000);
+  w.document.addEventListener("dblclick", () => { const d = w.document; d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen().catch(() => {}); });
+  w.addEventListener("resize", layout);
+  w.addEventListener("keydown", e => { if (e.key === "o" || e.key === "O") outClose(); });
+}
+async function outMove(w) {                       // Chrome: przesuń okno na inny ekran (API zarządzania oknami)
+  if (!window.getScreenDetails) return false;
+  try {
+    const sd = await getScreenDetails(), other = sd.screens.find(x => x !== sd.currentScreen);
+    if (!other) return false;
+    w.moveTo(other.availLeft, other.availTop); w.resizeTo(other.availWidth, other.availHeight); return true;
+  } catch (e) { return false; }
+}
+function outOpen() {
+  if (outWin && !outWin.closed) { outWin.focus(); return; }
+  const w = window.open("", "mxOut", "popup,width=960,height=540");
+  if (!w) { msg("Przeglądarka zablokowała okno wyjścia. Zezwól na wyskakujące okna dla tej strony i kliknij jeszcze raz."); return; }
+  outWin = w; outSetup(w); outBtn.classList.add("on"); layout();
+  msg("Okno wyjścia otwarte. Przeciągnij je na drugi monitor (HDMI) i kliknij w nie dwa razy: pełny ekran.");
+  outMove(w).then(ok => { if (ok) msg("Okno wyjścia jest na drugim monitorze. Kliknij w nie dwa razy: pełny ekran."); layout(); });
+}
+function outClose() { if (outWin && !outWin.closed) outWin.close(); outWin = outCv = outCtx = null; outBtn.classList.remove("on"); layout(); }
+function outTick() {
+  if (!outWin) return;
+  if (outWin.closed) { outClose(); msg("Okno wyjścia zamknięte."); return; }
+  const dpr = outWin.devicePixelRatio || 1, W2 = Math.round(outWin.innerWidth * dpr), H2 = Math.round(outWin.innerHeight * dpr);
+  if (!W2 || !H2) return;
+  if (outCv.width !== W2 || outCv.height !== H2) { outCv.width = W2; outCv.height = H2; layout(); }
+  const k = Math.min(W2 / cv.width, H2 / cv.height), w = Math.round(cv.width * k), h = Math.round(cv.height * k);
+  outCtx.fillStyle = "#000"; outCtx.fillRect(0, 0, W2, H2);
+  outCtx.drawImage(cv, (W2 - w) >> 1, (H2 - h) >> 1, w, h);
+}
+outBtn.onclick = () => outWin && !outWin.closed ? outClose() : outOpen();
+addEventListener("beforeunload", () => { if (outWin && !outWin.closed) outWin.close(); });
+
 const goFull = () => { try { viewEl.requestFullscreen()?.catch(() => {}); } catch(e){} };
 document.getElementById("full").onclick = goFull;
 function randomShape() {                     // maska z pliku tylko, gdy jest wczytana
@@ -1521,6 +1573,7 @@ addEventListener("keydown", e => {
   if (dg) { sceneHit(+dg[1] - 1, e.shiftKey); return; }
   const k = e.key.toLowerCase();
   if (k === "f") goFull();
+  if (k === "o") outBtn.onclick();
   if (k === "a" && !arSel.disabled) { arSel.selectedIndex = (arSel.selectedIndex + 1) % arSel.options.length; arSel.onchange(); }
   if (k === "r") clearLoop();
   if (k === "s") toggleFreeze();

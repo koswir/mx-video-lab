@@ -116,6 +116,30 @@ Do grania na żywo lepiej pobrać film i wczytać go jako plik. Wtedy skrecz i s
 yt-dlp -f "bv*[height<=720]" -o "film.%(ext)s" "LINK"
 ```
 
+### Wyjście na drugi monitor (HDMI)
+
+**🖥 Wyjście na 2. monitor** (albo klawisz `O`) otwiera osobne okno z samym obrazem. Panel i podgląd zostają
+w głównym oknie.
+
+1. Podłącz monitor albo projektor przez HDMI jako **rozszerzony** pulpit, nie lustrzany.
+2. Kliknij przycisk. Chrome może zapytać o dostęp do zarządzania oknami. Po zgodzie sam przesunie okno
+   na drugi ekran, a bez zgody przeciągnij je ręcznie.
+3. Kliknij dwa razy w okno wyjścia: pełny ekran na tamtym monitorze. `Esc` wychodzi z pełnego ekranu.
+4. Ponowne kliknięcie przycisku (albo `O`) zamyka okno.
+
+Obraz liczony jest w rozdzielczości okna wyjścia, więc scanlines CRT pasują do pikseli projektora.
+Proporcje ustawiasz tak samo jak wcześniej, a „rozciągnij na cały ekran” bierze proporcje drugiego monitora.
+Jeśli przeglądarka zablokuje okno, zezwól tej stronie na wyskakujące okna.
+Przypisana do tego nuta MIDI może nie otworzyć okna, bo Chrome otwiera okna tylko po kliknięciu.
+Zamknąć okno nutą się da.
+
+### Grabber / kamera
+
+**Kamera / grabber…** pokazuje na liście wejść wszystkie urządzenia wideo. Grabber USB (HDMI→USB,
+EasyCAP z kompozytu, Cam Link itd.) działa w przeglądarce jak kamera: po zgodzie na dostęp do kamery
+pojawia się z nazwą na liście „Wejście”. Strona prosi o 720×576 i 50 kl/s, a grabber daje najbliższy tryb,
+jaki ma. Działa tylko ze strony https (GitHub Pages) albo z localhost. Z claude.ai kamera jest zablokowana.
+
 ### Nagrywanie
 
 **● Nagrywaj** (albo klawisz `N`) zapisuje wyjście do pliku: MP4 (H.264) w Chrome, WebM w innych
