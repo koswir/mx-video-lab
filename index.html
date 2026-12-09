@@ -112,6 +112,14 @@
     Pady MIDI: 36–43 sceny klipów, 44–51 figury, 52–59 maski, 60–67 sceny całości, 68–75 master. Kropką ● przy przycisku przypiszesz inną nutę lub CC.<br>
     Skróty: <b>Spacja</b> play/pauza, <b>1–8</b> sceny (<b>Shift</b> = zapis), <b>N</b> nagrywanie, <b>C</b> CRT, <b>P</b> pipeta, <b>G</b> losuj figury, <b>W</b> losuj wipe, <b>Z</b> następny zestaw figur, <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
   </div>
+  <h2>Mapa MIDI</h2>
+  <div class="note" style="margin-top:0">Która nuta odpala którą scenę i która gałka (CC) rusza którym suwakiem. Zapisuje się sama w przeglądarce. Tu możesz ją zapisać pod nazwą, pobrać do pliku .json albo wczytać z pliku.</div>
+  <div><input type="text" id="mmName" placeholder="Nazwa mapy (np. nanoKONTROL)" style="width:170px"> <button id="mmSave">Zapisz</button></div>
+  <div><select id="mmSel" style="width:170px"></select> <button id="mmLoad">Wczytaj</button><button id="mmDel">Usuń</button></div>
+  <div><button id="mmExp" title="Pobierz aktualną mapę jako plik .json">Eksport do pliku</button>
+    <label><button id="mmImpBtn" type="button">Import z pliku</button><input type="file" id="mmImp" accept=".json,application/json" hidden></label>
+    <button id="mmClear" title="Usuń wszystkie przypisania (domyślne nuty 36–75 dalej działają)">Wyczyść mapę</button></div>
+  <details id="mmView"><summary class="note" style="cursor:pointer">Pokaż aktualną mapę</summary><div id="mmList" class="note" style="margin-top:4px"></div></details>
   <div class="note" id="midi">MIDI: …</div>
   </div>
   <div id="tabClips" hidden>
@@ -277,7 +285,7 @@ function startActLearn(a, btn) {
 function bindAct(id) {
   for (const x in actMap) if (actMap[x] === actLearn) delete actMap[x];
   actMap[id] = actLearn; store.set("mxfbActs", JSON.stringify(actMap));
-  actLearn = null; document.querySelectorAll(".learn.on").forEach(b => b.classList.remove("on")); refreshActMarks();
+  actLearn = null; renderMidiList?.(); document.querySelectorAll(".learn.on").forEach(b => b.classList.remove("on")); refreshActMarks();
 }
 function refreshActMarks() {
   const used = new Set(Object.values(actMap));
@@ -300,7 +308,7 @@ function onMidi(m) {
   if (ty === 0x90 && d2 > 0) {                                     // nuta = przycisk (pad)
     const nid = `n:${ch}:${d1}`;
     if (actLearn) return bindAct(nid);
-    const a = actMap[nid] ?? (d1 >= 36 && d1 <= 43 ? "scene" + (d1 - 36) : d1 >= 44 && d1 <= 51 ? "fig" + (d1 - 44)
+    const a = actMap[nid] ?? actMap[`n:*:${d1}`] ?? (d1 >= 36 && d1 <= 43 ? "scene" + (d1 - 36) : d1 >= 44 && d1 <= 51 ? "fig" + (d1 - 44)
       : d1 >= 52 && d1 <= 59 ? "mask" + (d1 - 52) : d1 >= 60 && d1 <= 67 ? "pre" + (d1 - 60)
       : d1 >= 68 && d1 <= 75 ? "master" + (d1 - 68) : null);
     if (a) runAct(a);
@@ -309,12 +317,12 @@ function onMidi(m) {
   if (ty !== 0xB0) return;
   const id = `${ch}:${d1}`;
   if (actLearn) { ccLast[id] = d2; return bindAct("c:" + id); }
-  const ca = actMap["c:" + id];                                    // CC jako przycisk: zbocze >= 64
+  const ca = actMap["c:" + id] ?? actMap[`c:*:${d1}`];                                    // CC jako przycisk: zbocze >= 64
   if (ca) { if (d2 >= 64 && (ccLast[id] ?? 0) < 64) runAct(ca); ccLast[id] = d2; return; }
   if (learning) { for (const x in ccMap) if (ccMap[x] === learning) delete ccMap[x];
     ccMap[id] = learning; store.set("mxfbMidi", JSON.stringify(ccMap));
-    inputs[learning].btn.classList.remove("on"); learning = null; refreshMidiMarks(); }
-  const k = ccMap[id]; if (!k) return;
+    inputs[learning].btn.classList.remove("on"); learning = null; refreshMidiMarks(); renderMidiList?.(); }
+  const k = ccMap[id] ?? ccMap[`*:${d1}`]; if (!k || !inputs[k]) return;
   const s = inputs[k]; setPos(k, s.imn + (s.imx - s.imn) * d2 / 127);   // CC rusza suwakiem, więc ma tę samą krzywą
 }
 
@@ -1091,6 +1099,98 @@ function runAct(a) {
      mplay: maskToggle, crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, presNext: nextPreset, gen: () => { randomGen(); renderObjs(); if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); } } })[a]?.();
 }
 refreshActMarks();
+
+// ---------------------------------------------------------------- mapy MIDI: nazwane, plik .json
+// W pliku kanał "ch" to 1–16 (brak = dowolny kanał), nuta jako liczba (36) albo nazwa ("C1", "F#2"; C1 = 36).
+const ACT_NAMES = { play: "Play/pauza klipu", clear: "Wyczyść pętlę", freeze: "Freeze", rec: "Nagrywanie", arm: "Zapisz do sceny",
+  mplay: "Maska play/pauza", crt: "CRT wł/wył", wipe: "Losuj wipe", presNext: "Następny zestaw figur", gen: "Losuj figury" };
+const ACT_SETS = { scene: "Scena klipu", fig: "Scena figur", mask: "Scena maski", pre: "Scena całości", master: "Master" };
+function actLabel(a) { const m = a.match(/^(scene|fig|mask|pre|master)([0-7])$/); return m ? `${ACT_SETS[m[1]]} ${+m[2] + 1}` : ACT_NAMES[a] || null; }
+const NOTE_N = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const noteName = n => NOTE_N[n % 12] + (Math.floor(n / 12) - 2);
+function parseNote(v) {
+  if (Number.isInteger(v)) return v >= 0 && v < 128 ? v : null;
+  const m = String(v).trim().match(/^([A-Ga-g])(#|b)?(-?\d)$/); if (!m) return null;
+  const n = "C D EF G A B".indexOf(m[1].toUpperCase()) + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) + 12 * (+m[3] + 2);
+  return n >= 0 && n < 128 ? n : null;
+}
+const chOut = c => c === "*" ? undefined : +c + 1;
+const chIn = c => c == null || c === "*" || c === "" ? "*" : Number.isInteger(+c) && +c >= 1 && +c <= 16 ? String(+c - 1) : null;
+function midiMapObj(name) {
+  return {
+    format: "mx-video-lab midi map", version: 1, name: name || "",
+    controls: Object.entries(ccMap).filter(([, k]) => inputs[k]).map(([id, k]) => { const [c, n] = id.split(":");
+      return { param: k, label: P.find(p => p[0] === k)[1], cc: +n, ch: chOut(c) }; }),
+    buttons: Object.entries(actMap).filter(([, a]) => actLabel(a)).map(([id, a]) => { const [t, c, n] = id.split(":");
+      return t === "n" ? { action: a, label: actLabel(a), note: noteName(+n), ch: chOut(c) } : { action: a, label: actLabel(a), cc: +n, ch: chOut(c) }; }),
+  };
+}
+function applyMidiMap(d) {
+  if (!d || !Array.isArray(d.controls) && !Array.isArray(d.buttons)) throw new Error("to nie jest plik mapy MIDI");
+  const cc = {}, act = {}; let bad = 0;
+  for (const c of d.controls || []) {
+    const ch = chIn(c?.ch), n = c?.cc;
+    if (c && inputs[c.param] && ch && Number.isInteger(n) && n >= 0 && n < 128) cc[`${ch}:${n}`] = c.param; else bad++;
+  }
+  for (const b of d.buttons || []) {
+    const ch = chIn(b?.ch);
+    if (!b || !actLabel(String(b.action)) || !ch) { bad++; continue; }
+    if (b.note != null) { const n = parseNote(b.note); if (n == null) { bad++; continue; } act[`n:${ch}:${n}`] = b.action; }
+    else if (Number.isInteger(b.cc) && b.cc >= 0 && b.cc < 128) act[`c:${ch}:${b.cc}`] = b.action;
+    else bad++;
+  }
+  ccMap = cc; actMap = act; store.set("mxfbMidi", JSON.stringify(ccMap)); store.set("mxfbActs", JSON.stringify(actMap));
+  refreshMidiMarks(); refreshActMarks(); renderMidiList();
+  return `gałki: ${Object.keys(cc).length}, przyciski: ${Object.keys(act).length}` + (bad ? `, pominięte błędne wpisy: ${bad}` : "");
+}
+const mmList = document.getElementById("mmList");
+function renderMidiList() {
+  const o = midiMapObj(), ch = c => c ? ` kan. ${c}` : "";
+  const rows = [...o.buttons.map(b => `${b.note != null ? "nuta " + b.note : "CC " + b.cc}${ch(b.ch)} → ${b.label}`),
+                ...o.controls.map(c => `CC ${c.cc}${ch(c.ch)} → ${c.label}`)];
+  mmList.innerHTML = (rows.length ? rows.map(esc).join("<br>") : "Brak własnych przypisań.") +
+    "<br><br>Domyślne nuty (gdy nuta nie jest przypisana): C1–G1 (36–43) sceny klipów, G#1–D#2 (44–51) figury, E2–B2 (52–59) maski, C3–G3 (60–67) sceny całości, G#3–D#4 (68–75) master.";
+}
+let midiMaps = {}; try { midiMaps = JSON.parse(store.get("mxfbMidiMaps") || "{}") || {}; } catch (e) {}
+const mmSel = document.getElementById("mmSel"), mmName = document.getElementById("mmName");
+function renderMidiMaps(sel) {
+  const names = Object.keys(midiMaps).sort((a, b) => a.localeCompare(b));
+  mmSel.innerHTML = names.length ? names.map(n => `<option>${esc(n)}</option>`).join("") : "<option value=''>— brak zapisanych map —</option>";
+  if (sel && names.includes(sel)) mmSel.value = sel;
+}
+document.getElementById("mmSave").onclick = () => {
+  const n = mmName.value.trim().slice(0, 60); if (!n) { msg("Wpisz nazwę mapy MIDI."); return; }
+  midiMaps[n] = midiMapObj(n); store.set("mxfbMidiMaps", JSON.stringify(midiMaps)); renderMidiMaps(n); msg(`Mapa MIDI „${n}” zapisana.`);
+};
+document.getElementById("mmLoad").onclick = () => {
+  const n = mmSel.value; if (!midiMaps[n]) return;
+  try { msg(`Mapa MIDI „${n}”: ${applyMidiMap(midiMaps[n])}.`); mmName.value = n; } catch (e) { msg("Błąd mapy: " + e.message); }
+};
+document.getElementById("mmDel").onclick = () => {
+  const n = mmSel.value; if (!midiMaps[n]) return;
+  delete midiMaps[n]; store.set("mxfbMidiMaps", JSON.stringify(midiMaps)); renderMidiMaps(); msg(`Usunięto mapę „${n}” z listy.`);
+};
+document.getElementById("mmExp").onclick = () => {
+  const n = mmName.value.trim() || mmSel.value || "mapa";
+  const blob = new Blob([JSON.stringify(midiMapObj(n), null, 1)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `mx-midi-${n.replace(/[^\w\-]+/g, "_")}.json`;
+  document.body.appendChild(a); try { a.click(); } catch (e) {} a.remove();
+};
+document.getElementById("mmImpBtn").onclick = () => document.getElementById("mmImp").click();
+document.getElementById("mmImp").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = "";
+  try {
+    const d = JSON.parse(await f.text()), r = applyMidiMap(d);
+    const n = String(d.name || f.name.replace(/\.json$/i, "")).trim().slice(0, 60) || "import";
+    midiMaps[n] = midiMapObj(n); store.set("mxfbMidiMaps", JSON.stringify(midiMaps)); renderMidiMaps(n); mmName.value = n;
+    msg(`Wczytano mapę MIDI „${n}”: ${r}.`);
+  } catch (err) { msg("Nie udało się wczytać mapy MIDI: " + err.message); }
+};
+document.getElementById("mmClear").onclick = () => {
+  if (!confirm("Usunąć wszystkie przypisania MIDI? (Zapisane mapy zostają.)")) return;
+  applyMidiMap({ controls: [], buttons: [] }); msg("Mapa MIDI wyczyszczona. Domyślne nuty 36–75 dalej działają.");
+};
+renderMidiMaps(); renderMidiList();
 
 // ---------------------------------------------------------------- chroma key: kolor i pipeta
 let keyRGB = [0, 1, 0], picking = false;

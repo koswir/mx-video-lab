@@ -168,6 +168,47 @@ i sceny całości M1 odpala scenę filmu 1 i scenę 1 (z morphem). Pady MIDI: nu
 
 Domyślna mapa nut: 36–43 film, 44–51 figury, 52–59 maska, 60–67 sceny całości, 68–75 master.
 
+### Mapa MIDI (zapis, plik .json)
+
+Sekcja **Mapa MIDI** na dole zakładki Mikser. Mapa to wszystkie przypisania: która nuta albo CC odpala
+którą scenę lub przycisk i która gałka (CC) rusza którym suwakiem.
+
+- Bieżąca mapa zapisuje się sama w przeglądarce.
+- **Zapisz / Wczytaj / Usuń**: kilka nazwanych map, np. osobno dla każdego kontrolera.
+- **Eksport do pliku / Import z pliku**: mapa jako `.json`, do przeniesienia na inny komputer albo do wysłania komuś.
+- **Wyczyść mapę** usuwa przypisania. Domyślne nuty 36–75 dalej działają dla nut, które nie są przypisane.
+- „Pokaż aktualną mapę” wyświetla listę przypisań.
+
+Plik można też napisać ręcznie:
+
+```json
+{
+  "name": "Mój kontroler",
+  "controls": [
+    { "param": "fb",   "cc": 7 },
+    { "param": "wipe", "cc": 1, "ch": 2 }
+  ],
+  "buttons": [
+    { "action": "master0", "note": "C2" },
+    { "action": "scene3",  "note": 40, "ch": 10 },
+    { "action": "rec",     "cc": 64 }
+  ]
+}
+```
+
+- `ch` to kanał 1–16. Bez `ch` wpis działa na każdym kanale.
+- `note` to numer (36) albo nazwa (`"C1"`, `"F#2"`; C1 = 36).
+- CC jako przycisk odpala akcję, gdy wartość przekroczy 64.
+- `param` to klucz suwaka. Najłatwiej je poznać, eksportując mapę: każdy wpis ma też pole `label`,
+  które przy imporcie jest pomijane.
+- `action`:
+  - `scene0`–`scene7`: sceny klipów
+  - `fig0`–`fig7`: sceny figur
+  - `mask0`–`mask7`: sceny masek
+  - `pre0`–`pre7`: sceny całego obrazu
+  - `master0`–`master7`: master
+  - pozostałe: `play`, `clear`, `freeze`, `rec`, `arm`, `mplay`, `crt`, `wipe`, `gen`, `presNext`
+
 **MIDI CC:** kliknij kropkę ● przy suwaku, a potem rusz gałką w kontrolerze. Kropka zmieni kolor
 na zielony. Przypisania zapamiętują się w przeglądarce. Web MIDI działa w Chrome i Edge, ale nie w Safari.
 
