@@ -54,7 +54,8 @@
   .row input[type=range] { width:100%; }
   .row span { text-align:right; font-variant-numeric:tabular-nums; color:#aaa; }
   .learn { all:unset; cursor:pointer; color:#666; text-align:center; font-size:10px; }
-  .learn.on { color:#f80; } .learn.mapped { color:#4c8; }
+  .learn.mapped { color:#4c8; } .learn.on { color:#f80; animation:blink .5s steps(2) infinite; }
+  @keyframes blink { 50% { color:#fff; } }
   select, button { background:#222; color:#ddd; border:1px solid #333; border-radius:3px; padding:3px 6px; font:inherit; }
   button { cursor:pointer; margin:2px 2px 2px 0; }
   .note { color:#777; font-size:11px; margin-top:10px; }
@@ -274,17 +275,40 @@ const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return
 let learning = null; let ccMap = {}; try { ccMap = JSON.parse(store.get("mxfbMidi") || "{}"); } catch(e){}
 let actLearn = null, actMap = {}; try { actMap = JSON.parse(store.get("mxfbActs") || "{}"); } catch(e){}
 const ccLast = {};
+const LEARN_HELP = "Kliknij kropkę jeszcze raz albo Esc, aby anulować. Prawy klik na kropce usuwa przypisanie.";
 function startLearn(k, btn) {
   document.querySelectorAll(".learn.on").forEach(b => b.classList.remove("on"));
   actLearn = null; learning = learning === k ? null : k; if (learning) btn.classList.add("on");
+  msg(learning ? `MIDI learn: rusz gałką (CC) dla „${P.find(p => p[0] === k)[1]}”. ${LEARN_HELP}` : "MIDI learn anulowany.");
 }
 function startActLearn(a, btn) {
   document.querySelectorAll(".learn.on").forEach(b => b.classList.remove("on"));
   learning = null; actLearn = actLearn === a ? null : a; if (actLearn) btn.classList.add("on");
+  msg(actLearn ? `MIDI learn: naciśnij nutę albo przycisk (CC) dla „${actLabel(a) || a}”. Stare przypisanie zostanie zastąpione. ${LEARN_HELP}` : "MIDI learn anulowany.");
 }
+function cancelLearn() {
+  if (!learning && !actLearn) return false;
+  learning = actLearn = null; document.querySelectorAll(".learn.on").forEach(b => b.classList.remove("on")); msg("MIDI learn anulowany."); return true;
+}
+const midiSrc = id => { const [t, c, n] = id.split(":"); return (t === "n" ? "nuta " + noteName(+n) + " (" + n + ")" : "CC " + n) + (c === "*" ? "" : ", kanał " + (+c + 1)); };
+document.addEventListener("contextmenu", e => {               // prawy klik na kropce = usuń przypisanie
+  const b = e.target.closest(".learn"); if (!b) return;
+  e.preventDefault();
+  if (b.dataset.act) {
+    const a = b.dataset.act; let n = 0;
+    for (const x in actMap) if (actMap[x] === a) { delete actMap[x]; n++; }
+    store.set("mxfbActs", JSON.stringify(actMap)); refreshActMarks();
+    msg(n ? `Usunięto przypisanie MIDI: ${actLabel(a) || a}.` : "Ten przycisk nie miał własnego przypisania (działa tylko domyślna nuta).");
+  } else {
+    const k = Object.keys(inputs).find(x => inputs[x].btn === b); if (!k) return;
+    for (const x in ccMap) if (ccMap[x] === k) delete ccMap[x];
+    store.set("mxfbMidi", JSON.stringify(ccMap)); refreshMidiMarks(); msg(`Usunięto przypisanie CC: ${P.find(p => p[0] === k)[1]}.`);
+  }
+  cancelLearn(); renderMidiList?.();
+});
 function bindAct(id) {
   for (const x in actMap) if (actMap[x] === actLearn) delete actMap[x];
-  actMap[id] = actLearn; store.set("mxfbActs", JSON.stringify(actMap));
+  actMap[id] = actLearn; store.set("mxfbActs", JSON.stringify(actMap)); msg(`MIDI: ${midiSrc(id)} → ${actLabel(actLearn) || actLearn}.`);
   actLearn = null; renderMidiList?.(); document.querySelectorAll(".learn.on").forEach(b => b.classList.remove("on")); refreshActMarks();
 }
 function refreshActMarks() {
@@ -320,7 +344,7 @@ function onMidi(m) {
   const ca = actMap["c:" + id] ?? actMap[`c:*:${d1}`];                                    // CC jako przycisk: zbocze >= 64
   if (ca) { if (d2 >= 64 && (ccLast[id] ?? 0) < 64) runAct(ca); ccLast[id] = d2; return; }
   if (learning) { for (const x in ccMap) if (ccMap[x] === learning) delete ccMap[x];
-    ccMap[id] = learning; store.set("mxfbMidi", JSON.stringify(ccMap));
+    ccMap[id] = learning; store.set("mxfbMidi", JSON.stringify(ccMap)); msg(`MIDI: ${midiSrc("c:" + id)} → ${P.find(p => p[0] === learning)[1]}.`);
     inputs[learning].btn.classList.remove("on"); learning = null; refreshMidiMarks(); renderMidiList?.(); }
   const k = ccMap[id] ?? ccMap[`*:${d1}`]; if (!k || !inputs[k]) return;
   const s = inputs[k]; setPos(k, s.imn + (s.imx - s.imn) * d2 / 127);   // CC rusza suwakiem, więc ma tę samą krzywą
@@ -1455,7 +1479,7 @@ addEventListener("keydown", e => {
   if (k === "g") runAct("gen");
   if (k === "w") runAct("wipe");
   if (k === "z") runAct("presNext");
-  if (k === "escape" && picking) setPicking(false);
+  if (k === "escape") { if (!cancelLearn() && picking) setPicking(false); }
   if (k === "h") { const u = document.getElementById("ui"); u.style.display = u.style.display === "none" ? "" : "none"; }
 });
 const viewRO = new ResizeObserver(layout); viewRO.observe(viewEl);

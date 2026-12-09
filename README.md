@@ -212,6 +212,10 @@ Plik można też napisać ręcznie:
 **MIDI CC:** kliknij kropkę ● przy suwaku, a potem rusz gałką w kontrolerze. Kropka zmieni kolor
 na zielony. Przypisania zapamiętują się w przeglądarce. Web MIDI działa w Chrome i Edge, ale nie w Safari.
 
+Zmiana przypisania: kliknij zieloną kropkę jeszcze raz. Zacznie migać na pomarańczowo, a wtedy naciśnij
+nową nutę albo rusz gałką, a stare przypisanie zostanie zastąpione. Ponowny klik albo `Esc` anuluje.
+**Prawy klik na kropce** usuwa przypisanie. Pod zakładkami widać, co się właśnie przypisało.
+
 **Proporcje** (lista pod przyciskami albo klawisz `A`): 4:3 z czarnymi pasami, 16:9 rozciągnięte
 (tak jak wysyła VLC), 4:3 przycięte do 16:9, 5:4 (piksele 1:1), rozciągnij na cały ekran.
 Obraz liczony jest zawsze w 720×576 (PAL), zmienia się tylko sposób wyświetlania.
