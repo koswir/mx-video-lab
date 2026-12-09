@@ -55,6 +55,7 @@
     <button id="freezeBtn">Freeze</button><button class="learn" data-act="freeze" title="MIDI learn">●</button>
     <button id="rand">Losuj</button>
     <button id="genRand" title="Nowy losowy zestaw figur w generatorze (klawisz G)">Losuj figury</button><button class="learn" data-act="gen" title="MIDI learn">●</button>
+    <button id="wipeRand" title="Losowy kształt, miękkość, odwrócenie i środek wipe (klawisz W)">Losuj wipe</button><button class="learn" data-act="wipe" title="MIDI learn">●</button>
     <button id="full">Pełny ekran</button>
   </div>
   <div>
@@ -90,7 +91,7 @@
   <div class="note">
     Kropka przy suwaku = MIDI learn: kliknij, potem rusz gałką w kontrolerze.<br>
     Sceny: puste pole = zapis, pełne = skok. Shift+klik albo „✎” = nadpisz, prawy klik = wyczyść. Pady MIDI: nuty 36–43 (C1–G1) to sceny 1–8, a kropką ● przy przycisku przypiszesz inną nutę lub CC.<br>
-    Skróty: <b>Spacja</b> play/pauza, <b>1–8</b> sceny (<b>Shift</b> = zapis), <b>N</b> nagrywanie, <b>C</b> CRT, <b>P</b> pipeta, <b>G</b> losuj figury, <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
+    Skróty: <b>Spacja</b> play/pauza, <b>1–8</b> sceny (<b>Shift</b> = zapis), <b>N</b> nagrywanie, <b>C</b> CRT, <b>P</b> pipeta, <b>G</b> losuj figury, <b>W</b> losuj wipe, <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
   </div>
   <div class="note" id="midi">MIDI: …</div>
 </div>
@@ -112,6 +113,7 @@ const P = [
   ["wipeInv", "Odwróć wipe",        0, 1,   0,   1,    "Mikser"],
   ["ckTol",  "Chroma: tolerancja",  0, 1,   .25, .001, "Mikser"],
   ["ckSoft", "Chroma: miękkość",    0, 1,   .1,  .001, "Mikser"],
+  ["keyPan", "Klucz: dźwignia",     0, 1,   0,   1,    "Mikser"],   // 0 = wzmocnienie pętli, 1 = Panasonic (mix na obiektach)
   ["inBri",  "Jasność",           -.5, .5,  0,   .001, "Korekcja wejścia"],
   ["inCon",  "Kontrast",            0, 2,   1,   .001, "Korekcja wejścia"],
   ["inSat",  "Nasycenie",           0, 3,   1,   .001, "Korekcja wejścia"],
@@ -153,7 +155,8 @@ let freeze = false;
 const sl = document.getElementById("sliders"), inputs = {};
 const MODES = ["mix", "luma key", "wipe", "key odwr.", "chroma"];
 const SHAPES = ["koło", "kwadrat", "romb", "gwiazda", "krzyż", "poziomy", "pionowy", "ukos", "żaluzje", "zegar", "maska"];
-const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mode: v => MODES[v], wipeShape: v => SHAPES[v] };
+const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mode: v => MODES[v], wipeShape: v => SHAPES[v],
+  keyPan: v => v ? "mix" : "wzmoc." };
 let grp = "";
 for (const [k, lab, mn, mx, d, st, g, curve] of P) {
   const box = g === "Film" ? document.getElementById("filmSliders") : sl;
@@ -251,7 +254,7 @@ uniform float fb, mode, keyLo, keyHi, wipe, joyX, joyY;
 uniform float gain, lift, sat, hue, sharp, cdel, noise;
 uniform float dx, dy, zoom, rot, digi, paint, mosaic, nega, t, aspect;
 uniform vec2 liveScale;
-uniform float wipeShape, wipeSoft, wipeInv, ckTol, ckSoft, inBri, inCon, inSat, inGam, inHue, hasMask, pick;
+uniform float keyPan, wipeShape, wipeSoft, wipeInv, ckTol, ckSoft, inBri, inCon, inSat, inGam, inHue, hasMask, pick;
 uniform vec3 keyCol;
 uniform sampler2D uMask;
 
@@ -273,6 +276,13 @@ vec3 enhance(vec3 c){                      // korekcja wejścia: gamma, jasnoś�
   float a = radians(inHue);
   y.yz = mat2(cos(a), sin(a), -sin(a), cos(a)) * y.yz * inSat;
   return clamp(toRGB * y, 0., 1.);
+}
+
+// Klucz. keyPan 0: dźwignia = wzmocnienie pętli w wyciętym obszarze.
+// keyPan 1 (jak w Panasonicach): w wyciętym obszarze pętla zawsze 100%,
+// a na kluczowanych obiektach dźwignia miesza wejście z pętlą (rozpuszczanie obiektów).
+vec3 keyMix(vec3 loop, vec3 live, float k){
+  return keyPan > .5 ? mix(loop, mix(live, loop, fb), k) : mix(loop*fb, live, k);
 }
 
 float wipeMask(vec2 p){                    // 1 = wejście na żywo, 0 = pętla
@@ -327,12 +337,12 @@ void main(){
   else if (md < 1.5 || (md > 2.5 && md < 3.5)) {                      // luma key / odwrócony luma key
     float k = smoothstep(keyLo, max(keyHi, keyLo+.001), dot(live, vec3(.299,.587,.114)));
     if (md > 2.5) k = 1. - k;
-    outc = mix(loop*fb, live, k);
+    outc = keyMix(loop, live, k);
   } else if (md > 3.5) {                                              // chroma key
     vec3 a = toYUV * live, b = toYUV * enhance(keyCol);
     float dist = length(vec3((a.x - b.x) * .35, a.yz - b.yz)) / .45;
     float k = smoothstep(ckTol, ckTol + ckSoft + .001, dist);
-    outc = mix(loop*fb, live, k);
+    outc = keyMix(loop, live, k);
   } else outc = mix(loop*fb, live, wipeMask(uv));                     // wipe (kształty, maska) + joystick
   outc += (hash(uv*res) - .5) * noise;
   o = vec4(clamp(outc,0.,1.), 1.);
@@ -758,7 +768,7 @@ freezeBtn.onclick = toggleFreeze;
 function runAct(a) {
   if (a.startsWith("scene")) return sceneHit(+a.slice(5));
   ({ play: () => media.toggle(), clear: clearLoop, freeze: toggleFreeze, rec: toggleRec, arm: () => toggleArm(),
-     crt: () => setParam("crt", V.crt ? 0 : 1), gen: () => { randomGen(); if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); } } })[a]?.();
+     crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, gen: () => { randomGen(); if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); } } })[a]?.();
 }
 refreshActMarks();
 
@@ -818,11 +828,25 @@ document.getElementById("reset").onclick = clearLoop;
 document.getElementById("genRand").onclick = () => runAct("gen");
 const goFull = () => { try { viewEl.requestFullscreen()?.catch(() => {}); } catch(e){} };
 document.getElementById("full").onclick = goFull;
+function randomShape() {                     // maska z pliku tylko, gdy jest wczytana
+  let sh; do sh = Math.floor(Math.random() * (hasMask ? 11 : 10)); while (sh === V.wipeShape);
+  setParam("wipeShape", sh);
+}
+function randomWipe() {
+  randomShape();
+  setParam("wipeSoft", Math.random() < .5 ? 0 : Math.random() * .12);
+  setParam("wipeInv", Math.random() < .5 ? 0 : 1);
+  setParam("joyX", (Math.random() * 2 - 1) * .4); setParam("joyY", (Math.random() * 2 - 1) * .4);
+  if (V.mode !== 2) setParam("mode", 2);
+  msg("Wipe: " + SHAPES[V.wipeShape] + (V.wipeInv ? ", odwrócony" : "") + ".");
+}
+document.getElementById("wipeRand").onclick = randomWipe;
 document.getElementById("rand").onclick = () => {
   for (const k of ["gain","sat","hue","sharp","cdel","dx","dy","zoom"]) {
     const s = inputs[k]; const mid = (s.imn + s.imx) / 2, span = (s.imx - s.imn) / 2;
     setPos(k, mid + span * (Math.random()*2 - 1) * .5);
   }
+  if (V.mode === 2) randomShape();              // w trybie wipe losuje też kształt
 };
 const FILM_KEYS = ["pos", "speed"];
 document.getElementById("save").onclick = () => store.set("mxfbPreset", JSON.stringify(V));
@@ -845,6 +869,7 @@ addEventListener("keydown", e => {
   if (k === "c") runAct("crt");
   if (k === "p") setPicking(!picking);
   if (k === "g") runAct("gen");
+  if (k === "w") runAct("wipe");
   if (k === "escape" && picking) setPicking(false);
   if (k === "h") { const u = document.getElementById("ui"); u.style.display = u.style.display === "none" ? "" : "none"; }
 });

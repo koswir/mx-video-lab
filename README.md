@@ -40,10 +40,18 @@ Suwak **Tryb**: mix, luma key, wipe, odwrócony luma key, chroma key.
 - **Wipe:** 11 kształtów (suwak „Kształt wipe”): koło, kwadrat, romb, gwiazda, krzyż, poziomy, pionowy,
   ukos, żaluzje, zegar i maska z pliku. Do tego miękkość krawędzi i odwrócenie. Joystick przesuwa
   środek kształtu.
+  **Losuj wipe** (klawisz `W` albo pad MIDI) losuje kształt, miękkość, odwrócenie i środek, i przełącza
+  na tryb wipe. Zwykłe „Losuj” w trybie wipe też zmienia kształt.
 - **Maska z pliku** (obraz albo wideo, np. czarno-biały gradient): jasność maski mówi, w jakiej
   kolejności obraz przechodzi w pętlę. Ciemne miejsca przechodzą pierwsze, jasne ostatnie. Wideo maski
   gra w pętli.
 - **Odwrócony luma key:** wycina jasne miejsca zamiast ciemnych (te same suwaki LOWER/UPPER).
+- **Klucz: dźwignia** (dotyczy luma key, odwróconego luma key i chroma key):
+  - `wzmoc.` (domyślnie): dźwignia to wzmocnienie pętli w wyciętym obszarze.
+  - `mix` (jak w Panasonicach): w wyciętym obszarze pętla jest zawsze na 100%, a na kluczowanych
+    obiektach dźwignia miesza wejście z pętlą. Przy 0 obiekty są pełne, im wyżej, tym bardziej się
+    „rozpuszczają” w feedbacku. Pętlę trzymasz w ryzach suwakami toru analogowego (wzmocnienie ≤ 1,
+    lift lekko na minus), inaczej z czasem wybieli się.
 - **Chroma key:** kliknij **🎯 Pipeta** (albo `P`), potem kliknij w obraz. Kolor jest brany z samego
   wejścia, średnia z 5×5 pikseli, a tryb przełącza się sam. Kolor można też wybrać ręcznie z próbnika.
   Dostrajasz suwakami „Chroma: tolerancja” i „Chroma: miękkość”.
@@ -112,7 +120,7 @@ na zielony. Przypisania zapamiętują się w przeglądarce. Web MIDI działa w C
 Obraz liczony jest zawsze w 720×576 (PAL), zmienia się tylko sposób wyświetlania.
 Na zewnętrznym monitorze: przeciągnij okno na monitor, ustaw proporcje, potem `F`.
 
-**Skróty:** `Spacja` play/pauza, `1`–`8` sceny (`Shift` = zapis), `N` nagrywanie, `C` CRT, `P` pipeta, `G` losuj figury, `F` pełny ekran,
+**Skróty:** `Spacja` play/pauza, `1`–`8` sceny (`Shift` = zapis), `N` nagrywanie, `C` CRT, `P` pipeta, `G` losuj figury, `W` losuj wipe, `F` pełny ekran,
 `A` proporcje, `R` wyczyść pętlę, `S` freeze, `H` ukryj panel.
 
 Działa też jako plik otwarty lokalnie (dwuklik na `index.html`), bez serwera. Wyjątek: YouTube.
