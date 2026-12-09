@@ -132,7 +132,9 @@ Proporcje ustawiasz tak samo jak wcześniej, a „rozciągnij na cały ekran” 
 Jeśli przeglądarka zablokuje okno, zezwól tej stronie na wyskakujące okna.
 
 **Control layout** (przycisk obok) zmniejsza podgląd do miniatury w rogu i pokazuje wszystkie zakładki
-naraz w kolumnach: Mikser, Klipy, CRT i Figury. Na ekranie 1920×1080 wszystko widać bez przewijania.
+w kolumnach, bez przewijania w bok. Pod miniaturą są dwie strony: **1** (Mikser, Klipy, Modulacja, CRT)
+i **2** (Figury). Jeśli na mniejszym ekranie strona 1 się nie mieści, Modulacja, CRT, a potem Klipy
+przechodzą same na stronę 2; napisy na przyciskach stron pokazują, co gdzie jest. Podgląd zostaje na obu.
 Podpowiedzi są wtedy schowane. Ponowne kliknięcie wraca do zwykłego widoku, a ustawienie zapamiętuje się
 w przeglądarce.
 
@@ -202,7 +204,25 @@ klip w ruchomą gwiazdę na tle pętli.
 - **Mikser**: wejście, master, sceny całego obrazu, nagrywanie i wszystkie parametry pętli.
 - **Klipy**: lista klipów wideo, YouTube, transport i sceny klipów, lista masek wipe i sceny masek.
 - **Figury**: edytor figur generatora i ich sceny.
+- **Mod**: źródła modulacji (LFO, audio) i sceny modulacji.
 - **CRT**: emulacja kineskopu i ustawienia monitora.
+
+### Modulacja (LFO i audio)
+
+Zakładka **Mod**. **+ LFO** albo **+ Audio** dodaje źródło, każde może mieć kilka celów.
+
+- **LFO**: kształt (sinus, trójkąt, piła, kwadrat, losowy S&H, losowy płynny), tempo 0,01–20 Hz,
+  faza i tryb jednobiegunowy (0…1) albo dwubiegunowy (−1…1).
+- **Audio** (peak follower): najpierw **🎤 Włącz wejście audio** i wybór urządzenia (mikrofon albo
+  interfejs audio). Pasmo wybierasz suwakami **Pasmo od / do [Hz]** (np. 40–150 Hz to stopa).
+  **Próg [dB]**: niżej nic nie wchodzi (np. −20 dB = tylko szczyty powyżej −20 dB),
+  **Zakres [dB]**: ile ponad progiem daje pełną modulację. **Atak** i **zanik** wygładzają obwiednię.
+  Miernik pokazuje poziom.
+- **Cele**: dowolny ciągły parametr pętli, maski albo CRT z listy, z **ilością** od −1 do +1
+  (ułamek pełnego zakresu suwaka, ujemna odwraca kierunek). Modulacja dodaje się do pozycji suwaka,
+  nie zmienia zapisanej wartości. Modulowane wiersze są podświetlone w panelu.
+- **Sceny modulacji 1–8** jak inne banki (pusty zapisuje, pełny wczytuje, Shift nadpisuje, prawy klik czyści),
+  z **sync z masterem**. Pady MIDI: nuty 76–83. Źródła i sceny modulacji zapisują się w projekcie.
 
 ### Przewijanie o klatki
 
@@ -243,7 +263,7 @@ Master niczego nie zapisuje. Przycisk **M*n*** odpala pole *n* we wszystkich zes
 **sync z masterem**: sceny filmu, figury, sceny maski, sceny całego obrazu. Na przykład przy sync dla filmu
 i sceny całości M1 odpala scenę filmu 1 i scenę 1 (z morphem). Pady MIDI: nuty 68–75.
 
-Domyślna mapa nut: 36–43 film, 44–51 figury, 52–59 maska, 60–67 sceny całości, 68–75 master.
+Domyślna mapa nut: 36–43 film, 44–51 figury, 52–59 maska, 60–67 sceny całości, 68–75 master, 76–83 modulacja.
 
 ### Preset i projekt w pliku
 
@@ -275,7 +295,7 @@ którą scenę lub przycisk i która gałka (CC) rusza którym suwakiem.
 - Bieżąca mapa zapisuje się sama w przeglądarce.
 - **Zapisz / Wczytaj / Usuń**: kilka nazwanych map, np. osobno dla każdego kontrolera.
 - **Eksport do pliku / Import z pliku**: mapa jako `.json`, do przeniesienia na inny komputer albo do wysłania komuś.
-- **Wyczyść mapę** usuwa przypisania. Domyślne nuty 36–75 dalej działają dla nut, które nie są przypisane.
+- **Wyczyść mapę** usuwa przypisania. Domyślne nuty 36–83 dalej działają dla nut, które nie są przypisane.
 - „Pokaż aktualną mapę” wyświetla listę przypisań.
 
 Plik można też napisać ręcznie:

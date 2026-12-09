@@ -49,6 +49,11 @@
   .tabs button { padding:5px 2px; }
   .steps button { padding:2px 6px; min-width:38px; }
   .lpt { color:#aaa; font-variant-numeric:tabular-nums; margin:0 6px 0 2px; }
+  .row.modded label { color:#5af; }
+  .meter { height:4px; background:#222; margin:3px 0; border-radius:2px; overflow:hidden; } .meter i { display:block; height:100%; width:0; background:#5af; }
+  .obj .db { color:#888; font-size:10px; text-align:right; margin-top:-2px; }
+  .tg { display:grid; grid-template-columns:1fr 70px 34px 16px; gap:3px; align-items:center; margin:2px 0; } .tg select { min-width:0; font-size:11px; } .tg span { text-align:right; color:#aaa; font-size:11px; }
+  .tg button { margin:0; padding:0 4px; }
   label.ck { display:inline-flex; gap:4px; align-items:center; color:#aaa; margin:2px 0; }
   #masters .scene { border-color:#555; }
   .obj label.ck { display:inline-flex; gap:4px; align-items:center; margin-right:10px; color:#aaa; }
@@ -64,13 +69,17 @@
   .note { color:#777; font-size:11px; margin-top:10px; }
   /* control layout: mały podgląd w rogu, wszystkie zakładki naraz w kolumnach */
   body.ctl #view { position:fixed; left:12px; top:10px; z-index:10; border:1px solid #333; flex:none; }
-  body.ctl #ui { flex:1; width:auto; height:100vh; box-sizing:border-box; overflow-x:auto; overflow-y:hidden; border:0;
+  body.ctl #ui { flex:1; width:auto; height:100vh; box-sizing:border-box; overflow:hidden; border:0;
     columns:250px; column-gap:16px; column-fill:auto; font-size:11px; }
   body.ctl #ui::before { content:""; display:block; height:var(--pvh, 200px); }
-  body.ctl #tabCrt, body.ctl #tabShapes { break-before:column; }
+  body.ctl #tabClips, body.ctl #tabShapes { break-before:column; }
   .thumb { display:block; position:static; width:100%; max-width:100%; height:auto; aspect-ratio:4/3; background:#000; margin:3px 0; border:1px solid #333; box-sizing:border-box; break-inside:avoid; }
   body.ctl #ui > h1, body.ctl .tabs, body.ctl #ui .note, body.ctl #mmView { display:none; }
   body.ctl #ui > div[hidden] { display:block !important; }
+  body.ctl #ui > div.ctlOff { display:none !important; }
+  #ctlPages { display:none; } body.ctl #ctlPages { display:flex; gap:3px; position:fixed; left:12px; z-index:10; }
+  #ctlPages button { flex:1; margin:0; padding:3px 4px; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #ctlPages button.on { background:#3a3a3a; border-color:#4c8; color:#fff; }
   body.ctl #tabClips::before, body.ctl #tabCrt::before, body.ctl #tabShapes::before { display:block; font-size:12px; font-weight:bold; color:#4c8; margin:10px 0 2px; }
   body.ctl #tabClips::before { content:"KLIPY"; } body.ctl #tabCrt::before { content:"CRT"; } body.ctl #tabShapes::before { content:"FIGURY"; }
   body.ctl h2 { margin:8px 0 2px; break-after:avoid; }
@@ -78,13 +87,27 @@
   body.ctl .scenes, body.ctl .obj, body.ctl .li, body.ctl #ui > div > div { break-inside:avoid; }
   body.ctl .scenes { gap:3px; margin:2px 0; } body.ctl .scene { padding:2px; }
   body.ctl button, body.ctl select { padding:2px 5px; margin:1px 1px 1px 0; }
+  /* gęściej: etykiety w jednej linii, niższe suwaki i przyciski */
+  body.ctl #ui { columns:232px; column-gap:12px; padding:6px 8px; line-height:1.15; }
+  body.ctl .row { grid-template-columns:82px 1fr 38px 12px; gap:3px; margin:0; min-height:15px; }
+  body.ctl .row label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  body.ctl input[type=range] { height:13px; margin:0; }
+  body.ctl h2 { margin:5px 0 1px; font-size:10px; }
+  body.ctl .scene { padding:1px; } body.ctl .scene small { font-size:9px; } body.ctl .scenes { gap:2px; margin:1px 0; }
+  body.ctl button, body.ctl select { padding:1px 4px; font-size:11px; }
+  body.ctl .obj { padding:3px 5px; margin:3px 0; } body.ctl .obj .row { grid-template-columns:70px 1fr 30px; }
+  body.ctl .obj-h { margin-bottom:2px; } body.ctl .li { padding:1px 5px; margin:1px 0; }
+  body.ctl #tabClips::before, body.ctl #tabCrt::before, body.ctl #tabShapes::before, body.ctl #tabMod::before { margin:6px 0 1px; }
+  body.ctl #tabMod::before { display:block; font-size:12px; font-weight:bold; color:#4c8; content:"MODULACJA"; }
+  body.ctl .thumb { margin:2px 0; }
 </style>
 </head>
 <body>
+<div id="ctlPages"><button data-pg="1"></button><button data-pg="2"></button></div>
 <div id="view"><div id="yt"><div id="ytPlayer"></div></div><div id="cover"></div><canvas id="c" width="960" height="720"></canvas></div>
 <div id="ui">
   <h1>MX feedback — pętla PROGRAM OUT → SOURCE</h1>
-  <div class="tabs"><button data-tab="tabMain" class="on">Mikser</button><button data-tab="tabClips">Klipy</button><button data-tab="tabShapes">Figury</button><button data-tab="tabCrt">CRT</button></div>
+  <div class="tabs"><button data-tab="tabMain" class="on">Mikser</button><button data-tab="tabClips">Klipy</button><button data-tab="tabShapes">Figury</button><button data-tab="tabMod">Mod</button><button data-tab="tabCrt">CRT</button></div>
   <div id="msg"></div>
   <div id="tabMain">
   <div>
@@ -181,6 +204,16 @@
     <span class="note">nuty 52–59</span></div>
   <div class="scenes" id="maskScenes"></div>
   <div class="note" style="margin-top:0">Scena maski pamięta plik maski, a dla wideo także moment i prędkość.</div>
+  </div>
+  <div id="tabMod" hidden>
+    <div class="note" style="margin-top:0">Źródła modulacji ruszają parametrami bez przesuwania suwaków (zmodulowane mają niebieską etykietę). Amount 1 = cały zakres suwaka. Audio: pasmo, próg (sygnał poniżej nie moduluje), zakres dB ponad progiem = pełna modulacja, attack/release = wygładzanie.</div>
+    <div><button id="modAddLfo">+ LFO</button><button id="modAddAud">+ Audio</button>
+      <button id="audOn" title="Wejście z interfejsu audio albo mikrofonu">🎤 Włącz wejście audio</button> <select id="audDev" hidden style="max-width:150px"></select></div>
+    <h2>Sceny modulacji</h2>
+    <div><label class="ck"><input type="checkbox" class="sync" data-set="mod"> sync z masterem</label> <span class="note">nuty 76–83</span></div>
+    <div class="scenes" id="modScenes"></div>
+    <h2>Źródła</h2>
+    <div id="modList"></div>
   </div>
   <div id="tabCrt" hidden>
     <div class="note" style="margin-top:0">Działa tylko na podgląd i nagranie, nie wraca do pętli. Klawisz C: CRT wł/wył.</div>
@@ -298,7 +331,7 @@ for (const [k, lab, mn, mx, d, st, g, curve] of P) {
   inp.oninput = () => { upd(); HOOK[k]?.(); if (morph) delete morph.to[k]; }; upd();
   inp.ondblclick = () => { inp.value = toPos(d); upd(); HOOK[k]?.(); };
   row.querySelector(".learn").onclick = e => startLearn(k, e.target);
-  inputs[k] = { inp, upd, toPos, imn, imx, st, btn: row.querySelector(".learn") };
+  inputs[k] = { inp, upd, toPos, toVal, imn, imx, st, btn: row.querySelector(".learn") };
   box.appendChild(row);
 }
 function setParam(k, v) { const s = inputs[k]; s.inp.value = s.toPos(v); s.upd(); HOOK[k]?.(); }
@@ -368,7 +401,7 @@ function onMidi(m) {
     if (actLearn) return bindAct(nid);
     const a = actMap[nid] ?? actMap[`n:*:${d1}`] ?? (d1 >= 36 && d1 <= 43 ? "scene" + (d1 - 36) : d1 >= 44 && d1 <= 51 ? "fig" + (d1 - 44)
       : d1 >= 52 && d1 <= 59 ? "mask" + (d1 - 52) : d1 >= 60 && d1 <= 67 ? "pre" + (d1 - 60)
-      : d1 >= 68 && d1 <= 75 ? "master" + (d1 - 68) : null);
+      : d1 >= 68 && d1 <= 75 ? "master" + (d1 - 68) : d1 >= 76 && d1 <= 83 ? "mod" + (d1 - 76) : null);
     if (a) runAct(a);
     return;
   }
@@ -652,7 +685,7 @@ randomGen();
 // ---------------------------------------------------------------- zakładki panelu
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
-  for (const id of ["tabMain", "tabClips", "tabShapes", "tabCrt"]) document.getElementById(id).hidden = id !== b.dataset.tab;
+  for (const id of ["tabMain", "tabClips", "tabShapes", "tabMod", "tabCrt"]) document.getElementById(id).hidden = id !== b.dataset.tab;
   if (b.dataset.tab === "tabShapes") renderObjs();
 });
 
@@ -1246,7 +1279,7 @@ function step() {
   else { g2.fillStyle = "#000"; g2.fillRect(0, 0, W, H); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); liveW = W; liveH = H; }
   step.figWipe = figWipe;
   if (maskVid && maskVid.readyState >= 2) { gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, maskVid); }
-  mediaTick(); maskTick(); morphTick();
+  mediaTick(); maskTick(); morphTick(); modTick();
 
   frame++;
   if (!freeze && frame % Math.max(1, V.strobe) === 0) {
@@ -1261,15 +1294,15 @@ function step() {
     gl.uniform3f(U.keyCol, ...keyRGB); gl.uniform1f(U.hasMask, hasMask ? 1 : 0); gl.uniform1f(U.pick, picking ? 1 : 0);
     gl.uniform2f(U.res, W, H); gl.uniform1f(U.t, t); gl.uniform1f(U.aspect, dispAspect);
     gl.uniform2f(U.liveScale, ...liveScale());
-    for (const p of P) if (U[p[0]]) gl.uniform1f(U[p[0]], V[p[0]]);
+    for (const p of P) if (U[p[0]]) gl.uniform1f(U[p[0]], EV[p[0]]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[writeIdx]); gl.viewport(0, 0, W, H);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     head = writeIdx;
   }
   gl.useProgram(pShow);
   gl.uniform2f(US.sc, 1, outCrop);
-  for (const k of CRT_KEYS) gl.uniform1f(US[k], V[k]);
-  gl.uniform1f(US.crtLines, Math.max(2, Math.round(cv.height / 288 * V.crtLineW)));   // wysokość linii w pikselach
+  for (const k of CRT_KEYS) gl.uniform1f(US[k], EV[k]);
+  gl.uniform1f(US.crtLines, Math.max(2, Math.round(cv.height / 288 * EV.crtLineW)));   // wysokość linii w pikselach
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ring[head]);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -1346,6 +1379,7 @@ function runAct(a) {
   if (/^mask\d$/.test(a)) return maskBank.hit(+a.slice(4));
   if (/^pre\d$/.test(a)) return presetBank.hit(+a.slice(3));
   if (/^master\d$/.test(a)) return masterHit(+a.slice(6));
+  if (/^mod\d$/.test(a)) return modBank.hit(+a.slice(3));
   ({ play: () => media.toggle(), clear: clearLoop, freeze: toggleFreeze, rec: toggleRec, arm: () => toggleArm(),
      mplay: maskToggle, loopIn: () => setLoopPoint("a"), loopOut: () => setLoopPoint("b"), loopOn: loopToggle, out: () => outBtn.onclick(), crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, presNext: nextPreset, gen: () => { randomGen(); renderObjs(); setInp(0); } })[a]?.();
 }
@@ -1355,8 +1389,8 @@ refreshActMarks();
 // W pliku kanał "ch" to 1–16 (brak = dowolny kanał), nuta jako liczba (36) albo nazwa ("C1", "F#2"; C1 = 36).
 const ACT_NAMES = { loopIn: "Pętla klipu: IN", loopOut: "Pętla klipu: OUT", loopOn: "Pętla klipu wł/wył", out: "Wyjście na 2. monitor", play: "Play/pauza klipu", clear: "Wyczyść pętlę", freeze: "Freeze", rec: "Nagrywanie", arm: "Zapisz do sceny",
   mplay: "Maska play/pauza", crt: "CRT wł/wył", wipe: "Losuj wipe", presNext: "Następny zestaw figur", gen: "Losuj figury" };
-const ACT_SETS = { scene: "Scena klipu", fig: "Scena figur", mask: "Scena maski", pre: "Scena całości", master: "Master" };
-function actLabel(a) { const m = a.match(/^(scene|fig|mask|pre|master)([0-7])$/); return m ? `${ACT_SETS[m[1]]} ${+m[2] + 1}` : ACT_NAMES[a] || null; }
+const ACT_SETS = { scene: "Scena klipu", fig: "Scena figur", mask: "Scena maski", pre: "Scena całości", master: "Master", mod: "Scena modulacji" };
+function actLabel(a) { const m = a.match(/^(scene|fig|mask|pre|master|mod)([0-7])$/); return m ? `${ACT_SETS[m[1]]} ${+m[2] + 1}` : ACT_NAMES[a] || null; }
 const NOTE_N = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const noteName = n => NOTE_N[n % 12] + (Math.floor(n / 12) - 2);
 function parseNote(v) {
@@ -1643,11 +1677,12 @@ masterEl.innerHTML = Array.from({ length: 8 }, (_, i) =>
 const masterBtns = [...masterEl.querySelectorAll(".scene")];
 function masterHit(i) {
   const on = Object.keys(sync).filter(k => sync[k]);
-  if (!on.length) { msg("Zaznacz „sync z masterem” przy którymś zestawie (wideo, maska, sceny, figury)."); return; }
+  if (!on.length) { msg("Zaznacz „sync z masterem” przy którymś zestawie (wideo, maska, sceny, figury, modulacja)."); return; }
   if (sync.preset) presetBank.recall(i);
   if (sync.video) sceneRecall(i, true);
   if (sync.mask) maskBank.recall(i);
   if (sync.fig) figRecall(i, true);
+  if (sync.mod) modBank.recall(i);
   flash(masterBtns[i]);
 }
 masterBtns.forEach((b, i) => b.onclick = () => masterHit(i));
@@ -1716,18 +1751,47 @@ function thumbTick() {
   }
 }
 const ctlBtn = document.getElementById("ctlBtn");
-function ctlFit() {                          // podgląd = szerokość pierwszej kolumny panelu, 4:3
-  if (!document.body.classList.contains("ctl")) { viewEl.style.width = viewEl.style.height = ""; return; }
-  const w = Math.floor(document.querySelector("#tabMain > div").getBoundingClientRect().width), h = Math.round(w * 3 / 4);
-  Object.assign(viewEl.style, { width: w + "px", height: h + "px" });
-  document.getElementById("ui").style.setProperty("--pvh", h + 6 + "px");
+// Strony control layoutu: bez przewijania w bok. Strona 2 = Figury, a gdy strona 1 dalej się nie mieści,
+// przechodzą na nią kolejne sekcje (Mod, CRT, Klipy). Podgląd jest na obu stronach.
+const CTL_TABS = ["tabMain", "tabClips", "tabShapes", "tabMod", "tabCrt"], CTL_MOVE = ["tabShapes", "tabMod", "tabCrt", "tabClips"];
+const CTL_NAMES = { tabMain: "Mikser", tabClips: "Klipy", tabShapes: "Figury", tabMod: "Mod", tabCrt: "CRT" };
+const uiEl = document.getElementById("ui"), pgBtns = [...document.querySelectorAll("#ctlPages button")];
+let ctlPage = 1, ctlP2 = ["tabShapes"], ctlColW = 0;
+const isCtl = () => document.body.classList.contains("ctl");
+function ctlApply() {
+  for (const id of CTL_TABS) {
+    const p2 = ctlP2.includes(id);
+    document.getElementById(id).classList.toggle("ctlOff", isCtl() && (ctlPage === 2) !== p2);
+  }
+  pgBtns[0].textContent = "1: " + CTL_TABS.filter(t => !ctlP2.includes(t)).map(t => CTL_NAMES[t]).join(" · ");
+  pgBtns[1].textContent = "2: " + CTL_TABS.filter(t => ctlP2.includes(t)).map(t => CTL_NAMES[t]).join(" · ");
+  pgBtns.forEach((b, i) => b.classList.toggle("on", ctlPage === i + 1));
 }
+function ctlFit() {                          // podgląd = szerokość pierwszej kolumny panelu, 4:3
+  if (!isCtl()) { viewEl.style.width = viewEl.style.height = ""; return; }
+  const col = document.querySelector("#tabMain > div");
+  if (!document.getElementById("tabMain").classList.contains("ctlOff")) ctlColW = Math.floor(col.getBoundingClientRect().width);
+  const w = ctlColW || 232, h = Math.round(w * 3 / 4);
+  Object.assign(viewEl.style, { width: w + "px", height: h + "px" });
+  Object.assign(document.getElementById("ctlPages").style, { top: h + 14 + "px", width: w + "px" });
+  uiEl.style.setProperty("--pvh", h + 34 + "px");
+}
+function ctlPaginate() {                     // przenoś sekcje na stronę 2, aż strona 1 zmieści się w oknie
+  if (!isCtl()) return;
+  const keep = ctlPage, before = ctlP2.join();
+  ctlP2 = ["tabShapes"]; ctlPage = 1; ctlApply();
+  for (let i = 1; uiEl.scrollWidth > uiEl.clientWidth + 2 && i < CTL_MOVE.length; i++) { ctlP2.push(CTL_MOVE[i]); ctlApply(); }
+  ctlPage = keep; ctlApply(); ctlFit();
+  if (before !== ctlP2.join()) requestAnimationFrame(layout);
+}
+pgBtns.forEach((b, i) => b.onclick = () => { ctlPage = i + 1; ctlApply(); if (ctlPage === 2) renderObjs(); });
+setInterval(() => { if (isCtl() && ctlPage === 1) ctlPaginate(); }, 1500);   // dodane źródła / figury mogą zmienić układ
 function setCtl(on) {
   document.body.classList.toggle("ctl", on); ctlBtn.classList.toggle("on", on); store.set("mxfbCtl", on ? "1" : "");
   if (on) renderObjs();
-  ctlFit(); requestAnimationFrame(layout);
+  ctlApply(); ctlFit(); ctlPaginate(); requestAnimationFrame(layout);
 }
-addEventListener("resize", ctlFit);
+addEventListener("resize", () => { ctlFit(); ctlPaginate(); });
 ctlBtn.onclick = () => setCtl(!document.body.classList.contains("ctl"));
 if (store.get("mxfbCtl")) setCtl(true);
 outBtn.onclick = () => outWin && !outWin.closed ? outClose() : outOpen();
@@ -1776,7 +1840,7 @@ function downloadJSON(obj, name) {
 document.getElementById("pfPreset").onclick = () => downloadJSON({ format: "mx-video-lab preset", version: 1, sliders: sliderSnap() }, `mx-preset-${stamp()}.json`);
 document.getElementById("pfProject").onclick = () => downloadJSON({
   format: "mx-video-lab project", version: 1, sliders: sliderSnap(),
-  shapes: genObjs, scenePresets: presetSlots, clipScenes: scenes, maskScenes, figScenes, shapePresets,
+  shapes: genObjs, scenePresets: presetSlots, clipScenes: scenes, maskScenes, figScenes, shapePresets, mods, modScenes: modSlots,
   sync, keyColor: keyIn.value, loops, midi: midiMapObj("projekt"),
   clipList: clips.map(c => ({ name: c.name, key: c.key })), maskList: masks.map(c => ({ name: c.name, key: c.key, video: !!c.video })),
 }, `mx-projekt-${stamp()}.json`);
@@ -1813,6 +1877,8 @@ function applyProject(d) {
     store.set("mxfbSync", JSON.stringify(sync)); done.push("sync");
   }
   if (/^#[0-9a-f]{6}$/i.test(d.keyColor || "")) setKey(d.keyColor);
+  if (Array.isArray(d.mods)) { for (const m of mods) dropRT(m); mods = cleanMods(d.mods); renderMods(); saveMods(); done.push("modulacja"); }
+  if (fill8(modSlots, d.modScenes, x => Array.isArray(x) ? cleanMods(x) : null)) { store.set("mxfbModScenes", JSON.stringify(modSlots)); modBank.render(); done.push("sceny modulacji"); }
   if (Array.isArray(d.clipList)) {               // lista klipów z projektu: obecne pliki zostają, reszta jako „brak pliku”
     const have = new Map(clips.filter(c => c.url).map(c => [c.key, c]));
     const cur = clipCur >= 0 ? clips[clipCur]?.key : null;
@@ -1849,6 +1915,188 @@ document.getElementById("pfImp").onchange = async e => {
   }
   catch (err) { msg("Nie udało się wczytać pliku: " + err.message); }
 };
+// ---------------------------------------------------------------- modulacja: LFO i audio (peak follower) → parametry
+// Modulacja nie zmienia suwaków: co klatkę liczona jest kopia wartości (EV), która idzie do renderu.
+// Amount działa w skali suwaka (te same krzywe co gałka), 1 = cały zakres.
+const LFO_SHAPES = ["sinus", "trójkąt", "piła", "kwadrat", "losowy S&H", "losowy płynny"];
+const MOD_TARGETS = P.filter(([k, , , , , st]) => st < 1 && !FILM_KEYS.includes(k) && (U[k] || US[k] || k === "crtLineW")).map(p => p[0]);
+let EV = V, mods = [], modRT = new Map(), modSlots = Array(8).fill(null);
+function newMod(type) {
+  return { type, on: true, shape: 0, rate: .5, uni: false, phase: 0,
+    lo: 60, hi: 8000, thr: -20, rng: 24, att: 10, rel: 250, tg: [] };
+}
+function cleanMods(arr) {
+  const out = [];
+  for (const x of Array.isArray(arr) ? arr.slice(0, 16) : []) {
+    if (!x || (x.type !== "lfo" && x.type !== "aud")) continue;
+    const m = newMod(x.type), num = (k, a, b) => { if (isFinite(x[k])) m[k] = Math.max(a, Math.min(b, +x[k])); };
+    m.on = x.on !== false; m.uni = !!x.uni;
+    num("shape", 0, LFO_SHAPES.length - 1); m.shape = Math.round(m.shape); num("rate", .01, 30); num("phase", 0, 1);
+    num("lo", 20, 20000); num("hi", 20, 20000); num("thr", -80, 0); num("rng", 1, 80); num("att", 0, 2000); num("rel", 0, 5000);
+    m.tg = (Array.isArray(x.tg) ? x.tg : []).filter(t => t && MOD_TARGETS.includes(t.k) && isFinite(t.a)).slice(0, 8)
+      .map(t => ({ k: t.k, a: Math.max(-1, Math.min(1, +t.a)) }));
+    out.push(m);
+  }
+  return out;
+}
+function saveMods() { store.set("mxfbMods", JSON.stringify(mods)); }
+try { mods = cleanMods(JSON.parse(store.get("mxfbMods") || "[]")); } catch (e) {}
+
+// --- audio: jedno wejście, osobny filtr pasmowy i analizator dla każdego źródła audio
+let actx = null, asrc = null, astream = null, audDevId = null;
+const audDevSel = document.getElementById("audDev"), audBtn = document.getElementById("audOn");
+async function openAudio(id) {
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ audio: { ...(id ? { deviceId: { exact: id } } : {}),
+      echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    actx ||= new AudioContext(); await actx.resume();
+    if (astream) astream.getTracks().forEach(t => t.stop());
+    if (asrc) asrc.disconnect();
+    astream = st; asrc = actx.createMediaStreamSource(st);
+    for (const rt of modRT.values()) if (rt.hp) asrc.connect(rt.hp);
+    audDevId = st.getAudioTracks()[0]?.getSettings().deviceId || id || null;
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput");
+    audDevSel.innerHTML = devs.map(d => `<option value="${esc(d.deviceId)}">${esc(d.label || "wejście audio")}</option>`).join("");
+    if (audDevId) audDevSel.value = audDevId;
+    audDevSel.hidden = devs.length < 2; audBtn.classList.add("on"); audBtn.textContent = "🎤 Audio włączone";
+    msg("Wejście audio włączone. Ustaw pasmo, próg i zakres przy źródłach audio.");
+  } catch (e) { msg("Brak dostępu do wejścia audio (" + e.name + "). Na claude.ai użyj strony z GitHuba."); }
+}
+audBtn.onclick = () => openAudio(audDevId);
+audDevSel.onchange = () => openAudio(audDevSel.value);
+function audNodes(m, rt) {
+  if (!actx || !asrc) return null;
+  if (!rt.hp) {
+    rt.hp = actx.createBiquadFilter(); rt.hp.type = "highpass"; rt.lp = actx.createBiquadFilter(); rt.lp.type = "lowpass";
+    rt.an = actx.createAnalyser(); rt.an.fftSize = 1024; rt.buf = new Float32Array(rt.an.fftSize);
+    asrc.connect(rt.hp); rt.hp.connect(rt.lp); rt.lp.connect(rt.an);
+  }
+  const lo = Math.min(m.lo, m.hi), hi = Math.max(m.lo, m.hi);
+  if (rt.hp.frequency.value !== lo) rt.hp.frequency.value = lo;
+  if (rt.lp.frequency.value !== hi) rt.lp.frequency.value = hi;
+  return rt;
+}
+function dropRT(m) { const rt = modRT.get(m); if (rt && rt.hp) { try { asrc && asrc.disconnect(rt.hp); } catch (e) {} rt.hp.disconnect(); rt.lp.disconnect(); } modRT.delete(m); }
+
+// --- liczenie źródeł i zastosowanie do parametrów
+let modLastT = null, modKeysOn = "";
+function modTick() {
+  const now = performance.now(), dt = modLastT == null ? 0 : Math.min(.1, (now - modLastT) / 1000); modLastT = now;
+  if (!mods.length) { EV = V; if (modKeysOn) markMods(new Set()); return; }
+  const ev = { ...V }, used = new Set();
+  for (const m of mods) {
+    let rt = modRT.get(m); if (!rt) { rt = { ph: m.phase, r0: 0, r1: Math.random() * 2 - 1, env: 0, db: -100 }; modRT.set(m, rt); }
+    let v = 0;
+    if (m.type === "lfo") {
+      rt.ph += dt * m.rate;
+      if (rt.ph >= 1) { rt.ph -= Math.floor(rt.ph); rt.r0 = rt.r1; rt.r1 = Math.random() * 2 - 1; }
+      const p = rt.ph;
+      v = [Math.sin(p * 6.28318), 1 - 4 * Math.abs(p - .5), 2 * p - 1, p < .5 ? 1 : -1, rt.r0,
+           rt.r0 + (rt.r1 - rt.r0) * p * p * (3 - 2 * p)][m.shape];
+      if (m.uni) v = (v + 1) / 2;
+    } else {
+      const n = audNodes(m, rt);
+      if (n) {
+        n.an.getFloatTimeDomainData(n.buf); let pk = 0; for (const x of n.buf) { const a = x < 0 ? -x : x; if (a > pk) pk = a; }
+        rt.db = 20 * Math.log10(pk + 1e-9);
+        const target = Math.max(0, Math.min(1, (rt.db - m.thr) / m.rng)), ms = target > rt.env ? m.att : m.rel;
+        rt.env += (target - rt.env) * (ms < 1 ? 1 : 1 - Math.exp(-dt * 1000 / ms));
+      } else rt.env = 0;
+      v = rt.env;
+    }
+    rt.out = v;
+    if (rt.meter) { rt.meter.style.width = (m.type === "lfo" && !m.uni ? (v + 1) / 2 : v) * 100 + "%";
+      if (rt.dbEl) rt.dbEl.textContent = actx && asrc ? (rt.db < -99 ? "-∞" : rt.db.toFixed(0)) + " dB" : "audio wył."; }
+    if (!m.on) continue;
+    for (const t of m.tg) {
+      const s = inputs[t.k]; if (!s || !t.a) continue;
+      const pos = s.toPos(ev[t.k]) + v * t.a * (s.imx - s.imn);
+      ev[t.k] = s.toVal(Math.max(s.imn, Math.min(s.imx, pos))); used.add(t.k);
+    }
+  }
+  EV = ev; markMods(used);
+}
+function markMods(used) {                    // niebieska etykieta = parametr modulowany
+  const key = [...used].sort().join(","); if (key === modKeysOn) return; modKeysOn = key;
+  for (const k in inputs) inputs[k].inp.parentElement.classList.toggle("modded", used.has(k));
+}
+
+// --- edytor źródeł
+const modListEl = document.getElementById("modList");
+const tgLabel = k => { const p = P.find(p => p[0] === k); return `${p[6].replace(/ \(.*/, "")}: ${p[1]}`; };
+const tgOpts = sel => MOD_TARGETS.map(k => `<option value="${k}"${k === sel ? " selected" : ""}>${esc(tgLabel(k))}</option>`).join("");
+function modRow(lab, cls, mn, mx, st, val, fmt) {
+  return `<div class="row"><label>${lab}</label><input type="range" class="${cls}" min="${mn}" max="${mx}" step="${st}" value="${val}"><span>${fmt(val)}</span></div>`;
+}
+const fHz = v => v >= 1000 ? (v / 1000).toFixed(1) + "k" : Math.round(v) + "";
+// suwaki częstotliwości w skali logarytmicznej (20 Hz – 20 kHz)
+const hz2p = v => Math.log(v / 20) / Math.log(1000), p2hz = p => 20 * 1000 ** p;
+function renderMods() {
+  for (const m of [...modRT.keys()]) if (!mods.includes(m)) dropRT(m);
+  modListEl.textContent = "";
+  mods.forEach((m, i) => {
+    const el = document.createElement("div"); el.className = "obj mod" + (m.on ? "" : " stopped");
+    const lfo = m.type === "lfo";
+    el.innerHTML = `<div class="obj-h"><b>${i + 1}</b><select class="ty"><option value="lfo"${lfo ? " selected" : ""}>LFO</option><option value="aud"${lfo ? "" : " selected"}>Audio (peak)</option></select>
+      <label class="ck"><input type="checkbox" class="on"${m.on ? " checked" : ""}> wł.</label><button class="del" title="Usuń źródło">✕</button></div>
+      <div class="meter"><i></i></div>${lfo ? "" : `<div class="db"></div>`}` +
+      (lfo ? `<div class="row"><label>Kształt</label><select class="shape" style="grid-column:2/4">${LFO_SHAPES.map((n, j) => `<option value="${j}"${j === m.shape ? " selected" : ""}>${n}</option>`).join("")}</select></div>` +
+        modRow("Tempo [Hz]", "rate", -2, 1.3, .001, Math.log10(m.rate), v => (10 ** v).toFixed(2)) +
+        modRow("Faza", "phase", 0, 1, .01, m.phase, v => (+v).toFixed(2)) +
+        `<div><label class="ck"><input type="checkbox" class="uni"${m.uni ? " checked" : ""}> jednobiegunowy (0…1)</label></div>`
+      : modRow("Pasmo od [Hz]", "lo", 0, 1, .001, hz2p(m.lo), v => fHz(p2hz(v))) +
+        modRow("Pasmo do [Hz]", "hi", 0, 1, .001, hz2p(m.hi), v => fHz(p2hz(v))) +
+        modRow("Próg [dB]", "thr", -80, 0, 1, m.thr, v => v) +
+        modRow("Zakres [dB]", "rng", 1, 60, 1, m.rng, v => v) +
+        modRow("Attack [ms]", "att", 0, 500, 1, m.att, v => v) +
+        modRow("Release [ms]", "rel", 0, 3000, 5, m.rel, v => v)) +
+      `<div class="tgs"></div><button class="tgAdd">+ cel</button>`;
+    const rt = modRT.get(m) || {}; modRT.set(m, Object.assign(rt, { meter: el.querySelector(".meter i"), dbEl: el.querySelector(".db") }));
+    if (rt.ph == null) Object.assign(rt, { ph: m.phase, r0: 0, r1: Math.random() * 2 - 1, env: 0, db: -100 });
+    const tgEl = el.querySelector(".tgs");
+    const drawTg = () => {
+      tgEl.innerHTML = m.tg.map((t, j) => `<div class="tg"><select data-j="${j}">${tgOpts(t.k)}</select><input type="range" data-j="${j}" min="-1" max="1" step="0.005" value="${t.a}" title="Amount (dwuklik = 0)"><span>${t.a.toFixed(2)}</span><button data-x="${j}">×</button></div>`).join("");
+      tgEl.querySelectorAll("select").forEach(s => s.onchange = () => { m.tg[+s.dataset.j].k = s.value; saveMods(); });
+      tgEl.querySelectorAll("input").forEach(r => {
+        r.oninput = () => { m.tg[+r.dataset.j].a = +r.value; r.nextElementSibling.textContent = (+r.value).toFixed(2); saveMods(); };
+        r.ondblclick = () => { r.value = 0; r.oninput(); };
+      });
+      tgEl.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { m.tg.splice(+b.dataset.x, 1); drawTg(); saveMods(); });
+    };
+    drawTg();
+    el.querySelector(".tgAdd").onclick = () => { if (m.tg.length >= 8) return; m.tg.push({ k: m.tg.at(-1)?.k || "zoom", a: .2 }); drawTg(); saveMods(); };
+    el.querySelector(".ty").onchange = e => { m.type = e.target.value; dropRT(m); renderMods(); saveMods(); };
+    el.querySelector(".on").onchange = e => { m.on = e.target.checked; el.classList.toggle("stopped", !m.on); saveMods(); };
+    el.querySelector(".del").onclick = () => { mods.splice(i, 1); dropRT(m); renderMods(); saveMods(); };
+    el.querySelector(".shape")?.addEventListener("change", e => { m.shape = +e.target.value; saveMods(); });
+    el.querySelector(".uni")?.addEventListener("change", e => { m.uni = e.target.checked; saveMods(); });
+    const conv = { rate: v => 10 ** v, lo: p2hz, hi: p2hz };
+    el.querySelectorAll(".row input[type=range]").forEach(r => r.oninput = () => {
+      const k = r.className, v = +r.value; m[k] = conv[k] ? conv[k](v) : v;
+      if (k === "phase") { const rt = modRT.get(m); rt.ph = m.phase; }
+      r.nextElementSibling.textContent = k === "rate" ? m.rate.toFixed(2) : k === "lo" || k === "hi" ? fHz(m[k]) : k === "phase" ? v.toFixed(2) : v;
+      saveMods();
+    });
+    modListEl.appendChild(el);
+  });
+  if (!mods.length) modListEl.innerHTML = `<div class="note" style="margin:0">Brak źródeł. Dodaj LFO albo Audio.</div>`;
+}
+document.getElementById("modAddLfo").onclick = () => { const m = newMod("lfo"); m.tg.push({ k: "zoom", a: .1 }); mods.push(m); renderMods(); saveMods(); };
+document.getElementById("modAddAud").onclick = () => { const m = newMod("aud"); m.tg.push({ k: "gain", a: .3 }); mods.push(m); renderMods(); saveMods();
+  if (!asrc) msg("Kliknij „🎤 Włącz wejście audio”, żeby źródło audio dostało sygnał."); };
+renderMods();
+
+// --- sceny modulacji
+try { JSON.parse(store.get("mxfbModScenes") || "[]").slice(0, 8).forEach((x, i) => modSlots[i] = Array.isArray(x) ? cleanMods(x) : null); } catch (e) {}
+const modBank = makeBank(document.getElementById("modScenes"), "mod", {
+  has: i => !!modSlots[i],
+  label: i => modSlots[i] ? `${modSlots[i].length} źr.` : "—",
+  save(i) { modSlots[i] = cleanMods(JSON.parse(JSON.stringify(mods))); store.set("mxfbModScenes", JSON.stringify(modSlots)); msg(`Scena modulacji ${i + 1}: ${mods.length} źródeł.`); },
+  recall(i) { for (const m of mods) dropRT(m); mods = cleanMods(JSON.parse(JSON.stringify(modSlots[i]))); renderMods(); saveMods(); },
+  clear(i) { modSlots[i] = null; store.set("mxfbModScenes", JSON.stringify(modSlots)); },
+});
+refreshActMarks();
+
 addEventListener("keydown", e => {
   const tg = e.target;
   if ((tg.tagName === "INPUT" && tg.type !== "range") || tg.tagName === "SELECT") return;
