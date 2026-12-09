@@ -820,7 +820,7 @@ figBtns.forEach((b, i) => {
 renderFig();
 const msgEl = document.getElementById("msg");
 function msg(t) { msgEl.textContent = t; }
-const video = document.createElement("video"); video.muted = true; video.playsInline = true;
+let video = document.createElement("video"); video.muted = true; video.playsInline = true;   // aktywny odtwarzacz klipu (zamienia się z clipB w pętli)
 let ytStream = null, fileURL = null, fileKey = null;
 const camVid = document.createElement("video"); camVid.muted = true; camVid.playsInline = true;   // grabber / kamera
 let camStream = null, camDevId = null;
@@ -868,20 +868,21 @@ function selectClip(i, start = null, keepInp = false) {   // keepInp: master/sce
     return;
   }
   clipCur = i; fileURL = c.url; fileKey = c.key; clipStart = start;
-  clipXf = null; clipB.pause(); clipB.removeAttribute("src");
+  clipXf = null; swapWait = false; clipB.pause(); clipB.removeAttribute("src");
   useFile(); setMedia("file");
 }
-video.addEventListener("loadedmetadata", () => {
-  if (media.kind !== "file") return;
+function onClipMeta(e) {
+  if (e.target !== video || media.kind !== "file") return;
   media.rate(2 ** V.speed);
   if (clipStart) { lastScrub = performance.now(); video.currentTime = Math.min(clipStart.t, Math.max(0, video.duration - .05)); clipStart = null; }
   loopPrime(); renderLoop();
-});
+}
+video.addEventListener("loadedmetadata", onClipMeta);
 clipListEl.onclick = e => {
   const x = e.target.closest("[data-x]");
   if (x) {
     const i = +x.dataset.x;
-    if (i === clipCur) { clipCur = -1; fileURL = null; if (media.kind === "file") { video.removeAttribute("src"); video.load(); setMedia(null); } }
+    if (i === clipCur) { clipCur = -1; fileURL = null; if (media.kind === "file") { for (const v of [video, clipB]) { v.pause(); v.removeAttribute("src"); v.load(); } setMedia(null); } }
     else if (i < clipCur) clipCur--;
     URL.revokeObjectURL(clips[i].url); clips.splice(i, 1); renderClips(); renderScenes(); return;
   }
@@ -957,19 +958,21 @@ document.getElementById("play").onclick = () => media.toggle();
 
 // przewijanie o klatki: liczba klatek na sekundę mierzona z odtwarzania (domyślnie 25, PAL)
 let clipFps = 25;
-(function fpsProbe() {
-  if (!video.requestVideoFrameCallback) return;
-  let last = null, est = [];
+const fpsEst = [];
+function fpsProbe(el) {
+  if (!el.requestVideoFrameCallback) return;
+  let last = null; const est = fpsEst;
   const cb = (now, m) => {
-    if (last && m.presentedFrames - last.f === 1 && video.playbackRate === 1) {
+    if (el === video && last && m.presentedFrames - last.f === 1 && el.playbackRate === 1) {
       const dt = m.mediaTime - last.t;
       if (dt > 1 / 121 && dt < .2) { est.push(dt); if (est.length > 30) est.shift();
         const med = [...est].sort((a, b) => a - b)[est.length >> 1]; clipFps = Math.round(1 / med); }
     }
-    last = { t: m.mediaTime, f: m.presentedFrames }; video.requestVideoFrameCallback(cb);
+    last = { t: m.mediaTime, f: m.presentedFrames }; el.requestVideoFrameCallback(cb);
   };
-  video.requestVideoFrameCallback(cb);
-})();
+  el.requestVideoFrameCallback(cb);
+}
+fpsProbe(video);
 function stepFrames(n) {
   if (!media.kind) { msg("Najpierw wczytaj klip (zakładka Klipy)."); return; }
   lastScrub = performance.now(); lastYtSeek = 0;
@@ -982,11 +985,15 @@ document.querySelectorAll(".steps button").forEach(b => b.onclick = () => stepFr
 // Punkty pamiętane osobno dla każdego klipu (i filmu YouTube). Przenikanie: druga kopia klipu (clipB) czeka
 // ustawiona na IN, rusza na (OUT − przenikanie) i jest mieszana z końcówką; potem główny odtwarzacz przejmuje miejsce.
 let loops = {}; try { loops = JSON.parse(store.get("mxfbLoops") || "{}") || {}; } catch (e) {}
-const clipB = document.createElement("video"); clipB.muted = true; clipB.playsInline = true; clipB.preload = "auto";
+// Dwa odtwarzacze tego samego klipu: aktywny (video) i zapasowy (clipB), który czeka na punkcie IN.
+// Na końcu pętli zapasowy rusza i zamieniają się rolami, więc aktywny nigdy nie przeskakuje (przeskok = czarna klatka).
+let clipB = document.createElement("video"); clipB.muted = true; clipB.playsInline = true; clipB.preload = "auto";
+clipB.addEventListener("loadedmetadata", onClipMeta); fpsProbe(clipB);
+clipB.addEventListener("seeked", flushSeek);   // flushSeek działa na aktywnym, niezależnie od tego, który to element
+for (const v of [video, clipB]) for (const ev of ["seeked", "loadeddata"]) v.addEventListener(ev, e => { if (e.target === clipB) loopPrime(); });
 const clipMix = document.createElement("canvas"), cm2 = clipMix.getContext("2d", { alpha: false });
-let clipXf = null, loopPrevT = null, bLive = false, bWarm = false;
-// Chrome usypia dekoder wideo stojącego długo na pauzie: kopia B pokazuje się dopiero, gdy naprawdę wyświetli klatkę.
-const onBFrame = f => clipB.requestVideoFrameCallback ? clipB.requestVideoFrameCallback(f) : setTimeout(f, 150);
+let clipXf = null, loopPrevT = null, bLive = false, bWarm = false, swapWait = false;
+const onBFrame = (v, f) => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(() => f()) : setTimeout(f, 100);
 const lpEls = { in: document.getElementById("lpInT"), out: document.getElementById("lpOutT"), on: document.getElementById("lpOn"),
   xf: document.getElementById("lpXf"), xfT: document.getElementById("lpXfT") };
 function curLoop() { const k = media.key(); return k ? (loops[k] ||= { a: null, b: null, on: false, xf: 0 }) : null; }
@@ -1007,53 +1014,59 @@ function loopRange(L) {                      // [IN, OUT] albo null, gdy pętla 
 }
 function loopXfDur(L, a, b) { return media.kind === "file" ? Math.min(L.xf || 0, (b - a) / 2) : 0; }
 function loopCancel() {
-  if (clipXf) { clipXf = null; clipB.pause(); }
-  loopPrevT = null; bWarm = false; loopPrime();
+  clipXf = null; swapWait = false; bLive = false; bWarm = false;
+  if (!clipB.paused) clipB.pause();
+  loopPrevT = null; loopPrime();
 }
-function loopPrime() {                       // druga kopia klipu czeka na punkcie IN
+function loopPrime() {                       // zapasowy odtwarzacz czeka na punkcie IN
   const L = media.kind === "file" ? curLoop() : null, r = loopRange(L);
-  if (!r || !loopXfDur(L, ...r)) return;
-  if (clipB.getAttribute("src") !== fileURL) { clipB.src = fileURL; clipB.loop = false; }
-  if (!clipXf && Math.abs(clipB.currentTime - r[0]) > .02) { try { clipB.currentTime = r[0]; } catch (e) {} }
+  if (!r || !fileURL) return;
+  if (clipB.getAttribute("src") !== fileURL) { clipB.src = fileURL; clipB.loop = true; return; }   // po wczytaniu wróci tu (seeked/meta)
+  if (clipXf || swapWait || !clipB.paused || clipB.seeking || clipB.readyState < 1) return;
+  if (Math.abs(clipB.currentTime - r[0]) > .02) clipB.currentTime = r[0];
+}
+function swapClip() {                        // zapasowy staje się aktywnym
+  const old = video; video = clipB; clipB = old;
+  video.playbackRate = 2 ** V.speed; old.pause();
+  clipXf = null; swapWait = false; bLive = false; bWarm = false; loopPrevT = null;
+  loopPrime();
+}
+function startB(a, then) {                   // rusz zapasowy z punktu IN; then() po jego pierwszej pokazanej klatce
+  bLive = false;
+  if (Math.abs(clipB.currentTime - a) > .1) clipB.currentTime = a;
+  clipB.playbackRate = video.playbackRate;
+  clipB.play().then(() => onBFrame(clipB, () => { bLive = true; then && then(); }), () => { swapWait = false; });
 }
 function loopTick(t) {
   const L = curLoop(), r = loopRange(L), prev = loopPrevT; loopPrevT = t;
-  if (clipXf) {                              // trwa przenikanie
-    if (clipXf.phase === "fade" && performance.now() - clipXf.t0 >= clipXf.dur) {
-      if (!bLive) {                          // kopia nie zdążyła ożyć: zwykły skok zamiast czarnej klatki
-        const a = clipXf.a; clipXf = null; clipB.pause(); bWarm = false; video.currentTime = a; loopPrevT = a; loopPrime(); return;
-      }
-      clipXf.phase = "hand";                 // przejęcie: główny odtwarzacz skacze tam, gdzie jest kopia
-      const target = clipB.currentTime + .12 * video.playbackRate;
-      const xf = clipXf, finish = () => { if (clipXf !== xf) return; clipXf = null; clipB.pause(); loopPrevT = null; bWarm = false; loopPrime(); };
-      video.addEventListener("seeked", () => {          // kopia zostaje na ekranie, aż główny odtwarzacz pokaże nową klatkę
-        if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(() => video.requestVideoFrameCallback(finish));
-        else setTimeout(finish, 80);
-      }, { once: true });
-      video.currentTime = target;
-    }
+  if (clipXf) {                              // trwa przenikanie: po nim zamiana (bez przeskoku)
+    if (performance.now() - clipXf.t0 >= clipXf.dur) { if (bLive) swapClip(); else { const a = clipXf.a; loopCancel(); hardJump(a); } }
     return;
   }
-  if (!r || prev == null || !media.playing()) return;
+  if (swapWait || !r || prev == null || !media.playing()) return;
   const [a, b] = r, xf = loopXfDur(L, a, b);
-  if (xf > 0 && !bWarm && t >= b - xf - 1.2 && t < b - xf - .1 && clipB.getAttribute("src")) {   // rozgrzewka dekodera kopii
-    bWarm = true;
-    clipB.play().then(() => onBFrame(() => { if (!clipXf) { clipB.pause(); clipB.currentTime = a; } }), () => {});
+  if (media.kind !== "file") {               // YouTube: zwykły skok
+    if (t >= b && t < b + 1.5) { lastYtSeek = 0; pendingSeek = a; flushSeek(); loopPrevT = a; }
+    return;
   }
-  if (xf > 0 && clipB.readyState >= 2 && prev < b - xf && t >= b - xf) {
-    bLive = false; if (Math.abs(clipB.currentTime - a) > .1) clipB.currentTime = a;
-    clipB.playbackRate = video.playbackRate; clipB.play().then(() => onBFrame(() => bLive = true), () => {});
-    clipXf = { phase: "fade", t0: performance.now(), dur: xf * 1000 / video.playbackRate, a };
-  } else if (t >= b && t < b + 1.5 && (prev < b + 1.5)) {   // twarde zapętlenie (także tuż po ustawieniu OUT); skrecz daleko za OUT nie zawija
-    if (media.kind === "file") { video.currentTime = a; loopPrevT = a; }
-    else { lastYtSeek = 0; pendingSeek = a; flushSeek(); loopPrevT = a; }
+  const bOk = clipB.getAttribute("src") === fileURL && clipB.readyState >= 2;
+  if (bOk && !bWarm && t >= b - xf - 1.2 && t < b - xf - .15) {   // rozgrzewka: uśpiony dekoder dawałby czarne klatki
+    bWarm = true;
+    clipB.play().then(() => onBFrame(clipB, () => { if (!clipXf && !swapWait) { clipB.pause(); clipB.currentTime = a; } }), () => {});
+  }
+  if (xf > 0 && bOk && prev < b - xf && t >= b - xf) {
+    startB(a); clipXf = { t0: performance.now(), dur: xf * 1000 / video.playbackRate, a };
+  } else if (xf === 0 && t >= b - .06 * video.playbackRate && t < b + 1.5) {   // start kopii trwa 1–3 klatki
+    if (bOk) { swapWait = true; startB(a, swapClip); }
+    else hardJump(a);
   }
 }
+function hardJump(a) { video.currentTime = a; loopPrevT = a; }
 function clipFrame() {                       // klatka klipu z przenikaniem (albo null, gdy go nie ma)
   if (!clipXf || !bLive || clipB.readyState < 2 || !video.videoWidth) return null;
   const w = video.videoWidth, h = video.videoHeight;
   if (clipMix.width !== w || clipMix.height !== h) { clipMix.width = w; clipMix.height = h; }
-  const k = clipXf.phase === "fade" ? Math.min(1, (performance.now() - clipXf.t0) / clipXf.dur) : 1;
+  const k = Math.min(1, (performance.now() - clipXf.t0) / clipXf.dur);
   cm2.globalAlpha = 1; cm2.drawImage(video, 0, 0, w, h);
   cm2.globalAlpha = k * k * (3 - 2 * k); cm2.drawImage(clipB, 0, 0, w, h); cm2.globalAlpha = 1;
   return clipMix;
@@ -1205,6 +1218,9 @@ function step() {
   if (figWipe) { gl.bindTexture(gl.TEXTURE_2D, figTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, fmask); }
   gl.bindTexture(gl.TEXTURE_2D, liveTex);
   if (V.inp === 0) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); liveW = W; liveH = H; }
+  else if (el === video && media.kind === "file" && (video.seeking || video.readyState < 2) && liveW > 0 && !clipXf) {
+    // przeskok w pliku (skrecz, scena, strzałki): zostaje ostatnia klatka zamiast czarnej
+  }
   else if (el && el.readyState >= 2 && el.videoWidth) {
     const src = el === video ? clipFrame() || el : el;
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); liveW = el.videoWidth; liveH = el.videoHeight;
