@@ -984,7 +984,9 @@ document.querySelectorAll(".steps button").forEach(b => b.onclick = () => stepFr
 let loops = {}; try { loops = JSON.parse(store.get("mxfbLoops") || "{}") || {}; } catch (e) {}
 const clipB = document.createElement("video"); clipB.muted = true; clipB.playsInline = true; clipB.preload = "auto";
 const clipMix = document.createElement("canvas"), cm2 = clipMix.getContext("2d", { alpha: false });
-let clipXf = null, loopPrevT = null;
+let clipXf = null, loopPrevT = null, bLive = false, bWarm = false;
+// Chrome usypia dekoder wideo stojącego długo na pauzie: kopia B pokazuje się dopiero, gdy naprawdę wyświetli klatkę.
+const onBFrame = f => clipB.requestVideoFrameCallback ? clipB.requestVideoFrameCallback(f) : setTimeout(f, 150);
 const lpEls = { in: document.getElementById("lpInT"), out: document.getElementById("lpOutT"), on: document.getElementById("lpOn"),
   xf: document.getElementById("lpXf"), xfT: document.getElementById("lpXfT") };
 function curLoop() { const k = media.key(); return k ? (loops[k] ||= { a: null, b: null, on: false, xf: 0 }) : null; }
@@ -1006,7 +1008,7 @@ function loopRange(L) {                      // [IN, OUT] albo null, gdy pętla 
 function loopXfDur(L, a, b) { return media.kind === "file" ? Math.min(L.xf || 0, (b - a) / 2) : 0; }
 function loopCancel() {
   if (clipXf) { clipXf = null; clipB.pause(); }
-  loopPrevT = null; loopPrime();
+  loopPrevT = null; bWarm = false; loopPrime();
 }
 function loopPrime() {                       // druga kopia klipu czeka na punkcie IN
   const L = media.kind === "file" ? curLoop() : null, r = loopRange(L);
@@ -1018,9 +1020,12 @@ function loopTick(t) {
   const L = curLoop(), r = loopRange(L), prev = loopPrevT; loopPrevT = t;
   if (clipXf) {                              // trwa przenikanie
     if (clipXf.phase === "fade" && performance.now() - clipXf.t0 >= clipXf.dur) {
+      if (!bLive) {                          // kopia nie zdążyła ożyć: zwykły skok zamiast czarnej klatki
+        const a = clipXf.a; clipXf = null; clipB.pause(); bWarm = false; video.currentTime = a; loopPrevT = a; loopPrime(); return;
+      }
       clipXf.phase = "hand";                 // przejęcie: główny odtwarzacz skacze tam, gdzie jest kopia
       const target = clipB.currentTime + .12 * video.playbackRate;
-      const xf = clipXf, finish = () => { if (clipXf !== xf) return; clipXf = null; clipB.pause(); loopPrevT = null; loopPrime(); };
+      const xf = clipXf, finish = () => { if (clipXf !== xf) return; clipXf = null; clipB.pause(); loopPrevT = null; bWarm = false; loopPrime(); };
       video.addEventListener("seeked", () => {          // kopia zostaje na ekranie, aż główny odtwarzacz pokaże nową klatkę
         if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(() => video.requestVideoFrameCallback(finish));
         else setTimeout(finish, 80);
@@ -1031,16 +1036,21 @@ function loopTick(t) {
   }
   if (!r || prev == null || !media.playing()) return;
   const [a, b] = r, xf = loopXfDur(L, a, b);
+  if (xf > 0 && !bWarm && t >= b - xf - 1.2 && t < b - xf - .1 && clipB.getAttribute("src")) {   // rozgrzewka dekodera kopii
+    bWarm = true;
+    clipB.play().then(() => onBFrame(() => { if (!clipXf) { clipB.pause(); clipB.currentTime = a; } }), () => {});
+  }
   if (xf > 0 && clipB.readyState >= 2 && prev < b - xf && t >= b - xf) {
-    clipB.playbackRate = video.playbackRate; clipB.play().catch(() => {});
-    clipXf = { phase: "fade", t0: performance.now(), dur: xf * 1000 / video.playbackRate };
+    bLive = false; if (Math.abs(clipB.currentTime - a) > .1) clipB.currentTime = a;
+    clipB.playbackRate = video.playbackRate; clipB.play().then(() => onBFrame(() => bLive = true), () => {});
+    clipXf = { phase: "fade", t0: performance.now(), dur: xf * 1000 / video.playbackRate, a };
   } else if (t >= b && t < b + 1.5 && (prev < b + 1.5)) {   // twarde zapętlenie (także tuż po ustawieniu OUT); skrecz daleko za OUT nie zawija
     if (media.kind === "file") { video.currentTime = a; loopPrevT = a; }
     else { lastYtSeek = 0; pendingSeek = a; flushSeek(); loopPrevT = a; }
   }
 }
 function clipFrame() {                       // klatka klipu z przenikaniem (albo null, gdy go nie ma)
-  if (!clipXf || clipB.readyState < 2 || !video.videoWidth) return null;
+  if (!clipXf || !bLive || clipB.readyState < 2 || !video.videoWidth) return null;
   const w = video.videoWidth, h = video.videoHeight;
   if (clipMix.width !== w || clipMix.height !== h) { clipMix.width = w; clipMix.height = h; }
   const k = clipXf.phase === "fade" ? Math.min(1, (performance.now() - clipXf.t0) / clipXf.dur) : 1;
