@@ -197,6 +197,36 @@ Działa jak kamera ustawiona krzywo do monitora w pętli: każde okrążenie dok
 ucieka w głąb jak tunel. Wartości są w stopniach na klatkę, suwak jest bardzo dokładny przy zerze
 (dwuklik = 0). Mała ogniskowa to szeroki kąt i mocna perspektywa, duża to prawie płasko.
 
+### Zakłócenia (glitch) w pętli
+
+Grupa **Zakłócenia (glitch)** w zakładce Mikser. Działają na obrazie z pętli, więc z każdym okrążeniem
+się nawarstwiają (przy dużym feedbacku i wzmocnieniu > 1 zostają na długo).
+
+- **Utrata synchr. H**: pasy linii tracą synchronizację poziomą, przesuwają się i zawijają, z ukosem jak rwący się obraz.
+- **Drżenie linii**: każda linia lekko drga w poziomie co klatkę.
+- **Skok / roll V**: cała ramka czasem podskakuje w pionie.
+- **Rozciąganie (S&H)**: w pasach obraz rozciąga się w bloki albo jedna kolumna jest przeciągnięta do końca linii.
+- **Pasy koloru**: linie w pasach dostają losowy, mocny kolor.
+- **Dropouty / iskry**: kolorowe kropki i krótkie kreski.
+- **Tempo zakłóceń**: jak często zmienia się układ pasów (2–30 razy na sekundę).
+
+Wszystkie da się modulować LFO albo audio, np. utrata synchronizacji tylko na stopie.
+
+### Resetowanie
+
+- **⟲ reset** w nagłówku każdej sekcji (Mikser, Korekcja wejścia, Tor analogowy, Geometria, Cyfrowy VIDEO1, Zakłócenia)
+  przywraca wartości domyślne tej sekcji.
+- **⟲ Reset miksera** (zakładka Mikser, obok „Wyczyść pętlę”) zeruje wszystkie te sekcje naraz.
+- **⟲ Reset CRT i monitora** w zakładce CRT.
+- Reset nie zmienia wejścia miksera, filmu, maski ani modulacji. Pętlę czyści osobno „Wyczyść pętlę”.
+
+### Tekst jako figura
+
+W figurze wybierz kształt **tekst**. Pojawia się pole tekstu i krój pisma (bezszeryfowy, szeryfowy,
+maszynowy, Impact, Courier). Znak `|` to nowa linia. Rozmiar, kolor, ruch, obrót, kąt, kontur,
+„w obrazie” i „wipe” działają jak przy innych figurach, więc tekst może być też kształtem wipe.
+Losowanie figur tekstu nie dodaje.
+
 ### Obrót i kąt figury
 
 - **Obrót [°/s]**: suwak jest bardzo dokładny koło zera, a przy samym środku przyskakuje do 0.

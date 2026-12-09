@@ -51,6 +51,9 @@
   .lpt { color:#aaa; font-variant-numeric:tabular-nums; margin:0 6px 0 2px; }
   .row.modded label { color:#5af; }
   .obj .row span.ed { cursor:text; }
+  .obj .txtRow { display:flex; gap:4px; margin:3px 0; }
+  .obj .txtRow .txt { flex:1; min-width:0; background:#000; color:#fff; border:1px solid #444; padding:2px 4px; font:inherit; }
+  .obj .txtRow select { width:96px; }
   .obj .row span.ed:hover { color:#fff; text-decoration:underline dotted; }
   .obj .row input.edn { width:100%; min-width:0; font:inherit; padding:0 2px; background:#000; color:#fff; border:1px solid #5af; }
   .meter { height:4px; background:#222; margin:3px 0; border-radius:2px; overflow:hidden; } .meter i { display:block; height:100%; width:0; background:#5af; }
@@ -61,6 +64,8 @@
   #masters .scene { border-color:#555; }
   .obj label.ck { display:inline-flex; gap:4px; align-items:center; margin-right:10px; color:#aaa; }
   h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#888; margin:14px 0 4px; }
+  h2 .grpReset { float:right; margin:-3px 0 0; padding:0 6px; font-size:10px; text-transform:none; letter-spacing:0; color:#888; }
+  h2 .grpReset:hover { color:#fff; }
   .row { display:grid; grid-template-columns:96px 1fr 52px 18px; gap:4px; align-items:center; margin:3px 0; }
   .row input[type=range] { width:100%; }
   .row span { text-align:right; font-variant-numeric:tabular-nums; color:#aaa; }
@@ -120,6 +125,7 @@
   </div>
   <div>
     <button id="reset">Wyczyść pętlę</button><button class="learn" data-act="clear" title="MIDI learn">●</button>
+    <button id="mixReset" title="Wszystkie parametry miksera do wartości domyślnych (bez wejścia, filmu, maski i CRT)">⟲ Reset miksera</button>
     <button id="freezeBtn">Freeze</button><button class="learn" data-act="freeze" title="MIDI learn">●</button>
     <button id="rand">Losuj</button>
     <button id="genRand" title="Nowy losowy zestaw figur w generatorze (klawisz G)">Losuj figury</button><button class="learn" data-act="gen" title="MIDI learn">●</button>
@@ -220,6 +226,7 @@
   </div>
   <div id="tabCrt" hidden>
     <div class="note" style="margin-top:0">Działa tylko na podgląd i nagranie, nie wraca do pętli. Klawisz C: CRT wł/wył.</div>
+    <div><button id="crtReset" title="Wszystkie ustawienia CRT i monitora do wartości domyślnych">⟲ Reset CRT i monitora</button></div>
     <div id="crtSliders"></div>
   </div>
   <div id="tabShapes" hidden>
@@ -290,6 +297,13 @@ const P = [
   ["nega",   "Nega",                0, 1,   0,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["delay",  "Opóźnienie [klatki]", 1, 4,   1,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["strobe", "Strobe [co N klatek]",1, 25,  1,   1,    "Cyfrowy VIDEO1 (MX10)"],
+  ["glSync", "Utrata synchr. H",    0, 1,   0,   .001, "Zakłócenia (glitch)"],
+  ["glJit",  "Drżenie linii",       0, 1,   0,   .001, "Zakłócenia (glitch)"],
+  ["glRoll", "Skok / roll V",       0, 1,   0,   .001, "Zakłócenia (glitch)"],
+  ["glSmear","Rozciąganie (S&H)",   0, 1,   0,   .001, "Zakłócenia (glitch)"],
+  ["glChroma","Pasy koloru",        0, 1,   0,   .001, "Zakłócenia (glitch)"],
+  ["glDrop", "Dropouty / iskry",    0, 1,   0,   .001, "Zakłócenia (glitch)"],
+  ["glRate", "Tempo zakłóceń",      0, 1,   .3,  .001, "Zakłócenia (glitch)"],
   ["crt",      "CRT wł/wył",        0, 1,   0,   1,    "Monitor i CRT (tylko podgląd i nagranie)"],
   ["crtBlur",  "Rozmycie PAL",      0, 1,   .45, .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
   ["crtScan",  "Scanlines",         0, 1,   .55, .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
@@ -328,7 +342,7 @@ const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mspeed: v => (2
 let grp = "";
 for (const [k, lab, mn, mx, d, st, g, curve] of P) {
   const box = BOXES[g] ? document.getElementById(BOXES[g]) : sl;
-  if (g !== grp && !BOXES[g]) { grp = g; sl.insertAdjacentHTML("beforeend", `<h2>${g}</h2>`); }
+  if (g !== grp && !BOXES[g]) { grp = g; sl.insertAdjacentHTML("beforeend", `<h2>${g}<button class="grpReset" data-g="${g}" title="Przywróć domyślne wartości tej sekcji">⟲ reset</button></h2>`); }
   const mid = (mn + mx) / 2, half = (mx - mn) / 2;
   const toVal = pos => curve ? mid + Math.sign(pos) * Math.abs(pos) ** curve * half : pos;
   const toPos = v => curve ? Math.sign(v - mid) * Math.min(1, Math.abs(v - mid) / half) ** (1 / curve) : v;
@@ -344,6 +358,16 @@ for (const [k, lab, mn, mx, d, st, g, curve] of P) {
   inputs[k] = { inp, upd, toPos, toVal, imn, imx, st, btn: row.querySelector(".learn") };
   box.appendChild(row);
 }
+// reset: wartości domyślne z tabeli P (bez wejścia miksera)
+const P_DEF = Object.fromEntries(P.map(p => [p[0], p[4]]));
+function resetKeys(keys, what) {
+  for (const k of keys) { if (k === "inp") continue; if (morph) delete morph.to[k]; setParam(k, P_DEF[k]); }
+  msg(`Reset: ${what}.`);
+}
+const MIX_GROUPS = ["Mikser", "Korekcja wejścia", "Tor analogowy", "Geometria (timing)", "Cyfrowy VIDEO1 (MX10)", "Zakłócenia (glitch)"];
+document.querySelectorAll(".grpReset").forEach(b => b.onclick = () => resetKeys(P.filter(p => p[6] === b.dataset.g).map(p => p[0]), b.dataset.g));
+document.getElementById("mixReset").onclick = () => resetKeys(P.filter(p => MIX_GROUPS.includes(p[6])).map(p => p[0]), "wszystkie parametry miksera");
+document.getElementById("crtReset").onclick = () => resetKeys(P.filter(p => BOXES[p[6]] === "crtSliders").map(p => p[0]), "CRT i monitor");
 function setParam(k, v) { const s = inputs[k]; s.inp.value = s.toPos(v); s.upd(); HOOK[k]?.(); }
 function setPos(k, pos) { const s = inputs[k]; if (s.st >= 1) pos = Math.round(pos); s.inp.value = pos; s.upd(); HOOK[k]?.(); }
 
@@ -446,6 +470,7 @@ uniform vec2 res;
 uniform float fb, mode, keyLo, keyHi, wipe, joyX, joyY;
 uniform float gain, lift, sat, hue, sharp, cdel, noise;
 uniform float tiltX, tiltY, fov;
+uniform float glSync, glJit, glRoll, glSmear, glChroma, glDrop, glRate;
 uniform float dx, dy, zoom, rot, digi, paint, mosaic, nega, t, aspect;
 uniform vec2 liveScale;
 uniform float keyPan, wipeShape, wipeSoft, wipeInv, ckTol, ckSoft, inBri, inCon, inSat, inGam, inHue, hasMask, pick;
@@ -470,6 +495,47 @@ vec2 geom(vec2 q){                         // timing: przesunięcie, skala, obr�
   }
   float a = radians(rot); c = mat2(cos(a),-sin(a),sin(a),cos(a)) * c / zoom;
   c.x /= aspect; return c + .5 - vec2(dx/res.x, dy/res.y);
+}
+// --- zakłócenia: pasy linii, które tracą synchronizację, skaczą, rozciągają się albo dostają losowy kolor.
+// Układ pasów zmienia się co "tik" (Tempo zakłóceń), w pętli zakłócenia się nawarstwiają.
+float gh1(float x){ return fract(sin(x * 91.345 + 7.13) * 47453.5453); }
+float gh2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float gTick(){ return floor(t * mix(2., 30., glRate)); }
+vec2 gBand(float ln, float tk){            // (nr pasa, pozycja linii w pasie 0..1)
+  float bh = 3. + floor(gh1(tk * 1.7) * 70.), l = ln + floor(gh1(tk * 3.1) * 100.);
+  return vec2(floor(l / bh), fract(l / bh));
+}
+vec2 glitchQ(vec2 q){
+  float tk = gTick();
+  if (glRoll > 0. && gh1(tk * 5.3) < glRoll * .35) q.y = fract(q.y + (gh1(tk * 9.1) - .5) * glRoll * .7);   // skok ramki
+  float ln = floor(q.y * res.y); vec2 b = gBand(ln, tk);
+  if (glSync > 0. && gh2(vec2(b.x, tk)) < glSync * .45) {                 // pas bez synchronizacji poziomej
+    q.x += (gh2(vec2(b.x, tk + .5)) - .5) * glSync * .8 + b.y * (gh2(vec2(b.x, tk + 1.5)) - .5) * glSync * .4;
+    q.x = fract(q.x);                                                     // obraz "zawija się" w linii
+  }
+  q.x += (gh2(vec2(ln, floor(t * 50.))) - .5) * glJit * glJit * .05;     // drżenie każdej linii
+  if (glSmear > 0. && gh2(vec2(b.x, tk + 2.)) < glSmear * .5) {           // sample & hold
+    if (gh2(vec2(b.x, tk + 4.)) < .5) { float n = mix(160., 6., gh2(vec2(b.x, tk + 3.))); q.x = (floor(q.x * n) + .5) / n; }
+    else q.x = min(q.x, gh2(vec2(b.x, tk + 5.)));                          // jedna kolumna przeciągnięta w prawo
+  }
+  return q;
+}
+vec3 glitchC(vec3 c, vec2 q){
+  float tk = gTick(), ln = floor(q.y * res.y); vec2 b = gBand(ln, tk);
+  if (glChroma > 0. && gh2(vec2(b.x, tk + 6.)) < glChroma * .5) {          // pasy losowego koloru
+    vec3 y = toYUV * c; float a = gh2(vec2(ln * .37 + b.x, tk + 7.)) * 6.2832;
+    y.yz = mix(y.yz, vec2(cos(a), sin(a)) * (.25 + .5 * glChroma) * (.3 + y.x), glChroma);
+    c = clamp(toRGB * y, 0., 1.);
+  }
+  if (glDrop > 0.) {                                                      // dropouty: kolorowe iskry i krótkie kreski
+    float w = 2. + 6. * gh1(ln + tk);
+    vec2 cell = vec2(floor(uv.x * res.x / w), ln);
+    float bandOn = step(gh2(vec2(b.x, tk + 8.)), .15 + glDrop * .6);    // iskry tylko w części pasów
+    if (gh2(cell + vec2(tk * 13.1, floor(t * 25.) * 1.7)) < glDrop * glDrop * .02 * bandOn) {
+      float k = gh2(cell + 3.7); c = k < .33 ? vec3(1., .25, .35) : k < .66 ? vec3(.25, 1., .35) : vec3(.35, .45, 1.);
+    }
+  }
+  return c;
 }
 vec3 yuvAt(vec2 q){ return toYUV * texture(uLoop, q).rgb; }
 
@@ -513,6 +579,7 @@ float wipeMask(vec2 p){                    // 1 = wejście na żywo, 0 = pętla
 
 void main(){
   vec2 q = geom(uv);
+  if (glSync + glJit + glRoll + glSmear > 0.) q = glitchQ(q);
   if (mosaic > .5) { vec2 b = mosaic / res; q = (floor(q/b)+.5)*b; }
   float px = 1./res.x;
   // --- luminancja: w torze cyfrowym 512 próbek/linię, plus peaking (ostrzenie)
@@ -533,6 +600,7 @@ void main(){
   if (nega > .5) { Y = 1.-Y; C = -C; }
   vec3 loop = clamp(toRGB * vec3(clamp(Y,0.,1.05), C), 0., 1.);
   if (q.x<0.||q.x>1.||q.y<0.||q.y>1.) loop = vec3(0);   // poza rastrem = czerń
+  if (glChroma + glDrop > 0.) loop = glitchC(loop, q);
 
   vec2 lq = (vec2(uv.x, 1.-uv.y) - .5) * liveScale + .5;           // dopasowanie proporcji wejścia
   vec3 live = (lq.x<0.||lq.x>1.||lq.y<0.||lq.y>1.) ? vec3(0) : enhance(texture(uLive, lq).rgb);
@@ -659,10 +727,12 @@ const gen = document.createElement("canvas"); gen.width = W; gen.height = H;
 const g2 = gen.getContext("2d");
 // Generator: losowy zestaw figur (inny przy każdym uruchomieniu, „Losuj figury” / klawisz G losuje nowy).
 // Każda figura ma własny czas (lt), więc można ją zatrzymać albo zmienić jej tempo osobno.
-const GEN_TYPES = ["koło", "pierścień", "prostokąt", "pasek", "trójkąt", "wielokąt", "gwiazda", "krzyż"];
+const GEN_TYPES = ["koło", "pierścień", "prostokąt", "pasek", "trójkąt", "wielokąt", "gwiazda", "krzyż", "tekst"];
+const GEN_SHAPES = GEN_TYPES.filter(t => t !== "tekst");          // losowanie bez tekstu
+const FONTS = [["sans-serif", "bezszeryfowy"], ["serif", "szeryfowy"], ["monospace", "maszynowy"], ["Impact, 'Arial Black', sans-serif", "gruby (Impact)"], ["'Courier New', monospace", "Courier"]];
 let genObjs = [], genLastT = null;
 function rnd(a, b) { return a + Math.random() * (b - a); }
-function newObj(type = GEN_TYPES[Math.floor(Math.random() * GEN_TYPES.length)]) {
+function newObj(type = GEN_SHAPES[Math.floor(Math.random() * GEN_SHAPES.length)]) {
   return {
     type, size: rnd(25, 110), sides: 5 + Math.floor(Math.random() * 3),
     cx: 0, cy: 0, ax: rnd(0, 260), ay: rnd(0, 180), fx: rnd(.1, .9), fy: rnd(.1, .9), px: rnd(0, 7), py: rnd(0, 7),
@@ -671,6 +741,7 @@ function newObj(type = GEN_TYPES[Math.floor(Math.random() * GEN_TYPES.length)]) 
     sat: Math.random() < .2 ? 0 : rnd(60, 100), light: rnd(45, 75),
     outline: Math.random() < .3, lw: rnd(4, 14), stopped: false, lt: rnd(0, 30),
     show: true, wipe: false,                  // w obrazie (wejście) / jako kształt wipe
+    text: "MX-10", font: 0,                   // dla typu "tekst"
   };
 }
 function randomGen() {                       // tło zostaje czarne, żeby luma key miał co wycinać
@@ -722,6 +793,14 @@ function drawGen(t, toImg, toMask) {
       g.save();
       g.translate(W/2 + o.cx * W/2 + Math.sin(lt * o.fx + o.px) * o.ax, H/2 - o.cy * H/2 + Math.cos(lt * o.fy + o.py) * o.ay);
       g.rotate(o.kat * Math.PI / 180 + (o.ang || 0));
+      if (o.type === "tekst") {
+        g.font = `bold ${Math.round(r * 1.4)}px ${(FONTS[o.font] || FONTS[0])[0]}`; g.textAlign = "center"; g.textBaseline = "middle";
+        const lines = String(o.text).split("|"), lh = r * 1.5;
+        lines.forEach((tx, j) => { const y = (j - (lines.length - 1) / 2) * lh;
+          if (o.outline) { g.strokeStyle = col; g.lineWidth = o.lw; g.lineJoin = "round"; g.strokeText(tx, 0, y); }
+          else { g.fillStyle = col; g.fillText(tx, 0, y); } });
+        g.restore(); continue;
+      }
       genPath(o, r, g);
       if (o.type === "pierścień") { g.strokeStyle = col; g.lineWidth = Math.max(6, r * .28); g.stroke(); }
       else if (o.outline && o.type !== "pasek" && o.type !== "krzyż") { g.strokeStyle = col; g.lineWidth = o.lw; g.stroke(); }
@@ -786,11 +865,15 @@ function renderObjs() {
       <button class="del" title="Usuń figurę">✕</button></div>` +
       OBJ_FIELDS.map(f => { const [k, lab, mn, mx, st, cv] = f, c = cv === "cub";
         return `<div class="row"><label>${lab}</label><input type="range" data-k="${k}" min="${c ? -1 : mn}" max="${c ? 1 : mx}" step="${c ? .001 : st}" value="${fPos(f, o[k])}" title="Dwuklik: ${k in OBJ_DEF ? OBJ_DEF[k] : "domyślna"}"><span class="ed" title="Kliknij, żeby wpisać wartość">${fTxt(f, o[k])}</span></div>`; }).join("") +
+      (o.type === "tekst" ? `<div class="txtRow"><input class="txt" maxlength="80" title="Tekst figury. Znak | to nowa linia."><select class="font" title="Krój pisma">${FONTS.map((f, j) => `<option value="${j}"${j === o.font ? " selected" : ""}>${f[1]}</option>`).join("")}</select></div>` : "") +
       `<div><label class="ck"><input type="checkbox" class="outl"${o.outline ? " checked" : ""}> kontur</label>
        <label class="ck">grubość <input type="range" class="lw" min="1" max="30" step="1" value="${o.lw}" style="width:80px"></label></div>
       <div><label class="ck" title="Figura widoczna na wejściu (gdy wejście = figury)"><input type="checkbox" class="shw"${o.show ? " checked" : ""}> w obrazie</label>
        <label class="ck" title="Figura tworzy kształt wipe (Kształt wipe = figury, tryb wipe)"><input type="checkbox" class="wp"${o.wipe ? " checked" : ""}> wipe</label></div>`;
-    el.querySelector("select").onchange = e => { o.type = e.target.value; };
+    el.querySelector("select").onchange = e => { const was = o.type === "tekst"; o.type = e.target.value; if (was !== (o.type === "tekst")) renderObjs(); };
+    const txt = el.querySelector(".txt");
+    if (txt) { txt.value = o.text; txt.oninput = () => { o.text = txt.value; }; txt.onkeydown = e => e.stopPropagation();
+      el.querySelector(".font").onchange = e => { o.font = +e.target.value; }; }
     el.querySelector("input[type=color]").oninput = e => { const [h, s, l] = hexHsl(e.target.value); o.hue = h; o.sat = s; o.light = l; o.hueSpd = 0;
       const r = el.querySelector('input[data-k="hueSpd"]'); r.value = 0; r.nextElementSibling.textContent = "0";
       const lr = el.querySelector('input[data-k="light"]'); lr.value = Math.round(l); lr.nextElementSibling.textContent = Math.round(l); };
@@ -848,6 +931,7 @@ function cleanObjs(arr) {                       // tylko znane pola, bezpieczne 
     const o = { ...base };
     for (const k in base) if (x && typeof x[k] === typeof base[k]) o[k] = x[k];
     if (!GEN_TYPES.includes(o.type)) o.type = base.type;
+    o.text = String(o.text).slice(0, 80); o.font = Math.max(0, Math.min(FONTS.length - 1, Math.round(o.font) || 0));
     return o;
   });
 }
