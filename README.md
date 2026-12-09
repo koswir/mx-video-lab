@@ -28,6 +28,11 @@ wartość domyślną. MIDI CC rusza suwakiem, więc ma tę samą krzywą.
 **Wejście:** wbudowany generator, kamera albo grabber (przycisk „Kamera / grabber…”), plik wideo albo YouTube.
 Obraz z wejścia wypełnia kadr bez rozciągania (nadmiar jest ucinany).
 
+**Generator** rysuje losowy zestaw 3–6 figur (koła, pierścienie, prostokąty, paski, trójkąty, wielokąty,
+gwiazdy, krzyże) z losowymi kolorami, ruchem, obrotem i pulsowaniem. Przy każdym uruchomieniu strony
+zestaw jest inny. Nowy wylosujesz przyciskiem „Losuj figury”, klawiszem `G` albo padem MIDI
+(kropka ● obok przycisku). Tło zostaje czarne, żeby luma key miał co wycinać.
+
 ### Tryby miksera, kształty wipe i klucze
 
 Suwak **Tryb**: mix, luma key, wipe, odwrócony luma key, chroma key.
@@ -107,7 +112,7 @@ na zielony. Przypisania zapamiętują się w przeglądarce. Web MIDI działa w C
 Obraz liczony jest zawsze w 720×576 (PAL), zmienia się tylko sposób wyświetlania.
 Na zewnętrznym monitorze: przeciągnij okno na monitor, ustaw proporcje, potem `F`.
 
-**Skróty:** `Spacja` play/pauza, `1`–`8` sceny (`Shift` = zapis), `N` nagrywanie, `C` CRT, `P` pipeta, `F` pełny ekran,
+**Skróty:** `Spacja` play/pauza, `1`–`8` sceny (`Shift` = zapis), `N` nagrywanie, `C` CRT, `P` pipeta, `G` losuj figury, `F` pełny ekran,
 `A` proporcje, `R` wyczyść pętlę, `S` freeze, `H` ukryj panel.
 
 Działa też jako plik otwarty lokalnie (dwuklik na `index.html`), bez serwera. Wyjątek: YouTube.

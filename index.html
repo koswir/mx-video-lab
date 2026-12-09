@@ -54,6 +54,7 @@
     <button id="reset">Wyczyść pętlę</button><button class="learn" data-act="clear" title="MIDI learn">●</button>
     <button id="freezeBtn">Freeze</button><button class="learn" data-act="freeze" title="MIDI learn">●</button>
     <button id="rand">Losuj</button>
+    <button id="genRand" title="Nowy losowy zestaw figur w generatorze (klawisz G)">Losuj figury</button><button class="learn" data-act="gen" title="MIDI learn">●</button>
     <button id="full">Pełny ekran</button>
   </div>
   <div>
@@ -89,7 +90,7 @@
   <div class="note">
     Kropka przy suwaku = MIDI learn: kliknij, potem rusz gałką w kontrolerze.<br>
     Sceny: puste pole = zapis, pełne = skok. Shift+klik albo „✎” = nadpisz, prawy klik = wyczyść. Pady MIDI: nuty 36–43 (C1–G1) to sceny 1–8, a kropką ● przy przycisku przypiszesz inną nutę lub CC.<br>
-    Skróty: <b>Spacja</b> play/pauza, <b>1–8</b> sceny (<b>Shift</b> = zapis), <b>N</b> nagrywanie, <b>C</b> CRT, <b>P</b> pipeta, <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
+    Skróty: <b>Spacja</b> play/pauza, <b>1–8</b> sceny (<b>Shift</b> = zapis), <b>N</b> nagrywanie, <b>C</b> CRT, <b>P</b> pipeta, <b>G</b> losuj figury, <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
   </div>
   <div class="note" id="midi">MIDI: …</div>
 </div>
@@ -407,16 +408,58 @@ const U = {}; for (const n of ["uLoop","uLive","uMask","keyCol","hasMask","pick"
 // ---------------------------------------------------------------- wejście na żywo
 const gen = document.createElement("canvas"); gen.width = W; gen.height = H;
 const g2 = gen.getContext("2d");
-function drawGen(t) {                     // proste źródło: ruchome kształty i pasek
+// Generator: losowy zestaw figur (inny przy każdym uruchomieniu, „Losuj figury” / klawisz G losuje nowy).
+const GEN_TYPES = ["koło", "pierścień", "prostokąt", "pasek", "trójkąt", "wielokąt", "gwiazda", "krzyż"];
+let genObjs = [];
+function rnd(a, b) { return a + Math.random() * (b - a); }
+function randomGen() {
+  const n = 3 + Math.floor(Math.random() * 4);
+  genObjs = Array.from({ length: n }, () => {
+    const type = GEN_TYPES[Math.floor(Math.random() * GEN_TYPES.length)];
+    return {
+      type, size: rnd(25, 110), sides: 5 + Math.floor(Math.random() * 3),
+      ax: rnd(0, 260), ay: rnd(0, 180), fx: rnd(.1, .9), fy: rnd(.1, .9), px: rnd(0, 7), py: rnd(0, 7),
+      rot: rnd(-1.2, 1.2), rot0: rnd(0, 7), pulse: Math.random() < .4 ? rnd(.5, 3) : 0,
+      hue: rnd(0, 360), hueSpd: Math.random() < .5 ? rnd(-40, 40) : 0,
+      sat: Math.random() < .2 ? 0 : rnd(60, 100), light: rnd(45, 75),
+      outline: Math.random() < .3, lw: rnd(4, 14),
+    };
+  });
+  // tło zostaje czarne, żeby luma key miał co wycinać
+}
+function genPath(o, r) {
+  g2.beginPath();
+  if (o.type === "koło" || o.type === "pierścień") g2.arc(0, 0, r, 0, Math.PI * 2);
+  else if (o.type === "prostokąt") g2.rect(-r, -r * .7, r * 2, r * 1.4);
+  else if (o.type === "pasek") g2.rect(-r * 2.6, -r * .12, r * 5.2, r * .24);
+  else if (o.type === "krzyż") { g2.rect(-r, -r * .22, r * 2, r * .44); g2.rect(-r * .22, -r, r * .44, r * 2); }
+  else {
+    const k = o.type === "trójkąt" ? 3 : o.type === "gwiazda" ? o.sides * 2 : o.sides;
+    for (let i = 0; i < k; i++) {
+      const a = i / k * Math.PI * 2 - Math.PI / 2, rr = o.type === "gwiazda" && i % 2 ? r * .45 : r;
+      i ? g2.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : g2.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    g2.closePath();
+  }
+}
+function drawGen(t) {
   g2.fillStyle = "#000"; g2.fillRect(0, 0, W, H);
-  g2.save(); g2.translate(W/2, 0); g2.scale((W/H) / dispAspect, 1); g2.translate(-W/2, 0); // kółka okrągłe przy każdych proporcjach
-  g2.fillStyle = `hsl(${(t*20)%360},90%,55%)`;
-  g2.beginPath(); g2.arc(W/2 + Math.sin(t*.7)*180, H/2 + Math.cos(t*.53)*120, 46, 0, 7); g2.fill();
-  g2.fillStyle = "#fff"; g2.fillRect(W/2 + Math.sin(t*.31)*260 - 6, 90, 12, H - 180);
-  g2.fillStyle = "#28f"; g2.save(); g2.translate(W/2, H/2); g2.rotate(t*.4);
-  g2.fillRect(-140, -10, 280, 20); g2.restore();
+  g2.save(); g2.translate(W/2, 0); g2.scale((W/H) / dispAspect, 1); g2.translate(-W/2, 0); // figury bez zniekształceń przy każdych proporcjach
+  for (const o of genObjs) {
+    const r = o.size * (o.pulse ? 1 + .25 * Math.sin(t * o.pulse) : 1);
+    const col = `hsl(${(o.hue + t * o.hueSpd) % 360},${o.sat}%,${o.light}%)`;
+    g2.save();
+    g2.translate(W/2 + Math.sin(t * o.fx + o.px) * o.ax, H/2 + Math.cos(t * o.fy + o.py) * o.ay);
+    g2.rotate(o.rot0 + t * o.rot);
+    genPath(o, r);
+    if (o.type === "pierścień") { g2.strokeStyle = col; g2.lineWidth = Math.max(6, r * .28); g2.stroke(); }
+    else if (o.outline && o.type !== "pasek" && o.type !== "krzyż") { g2.strokeStyle = col; g2.lineWidth = o.lw; g2.stroke(); }
+    else { g2.fillStyle = col; g2.fill(); }
+    g2.restore();
+  }
   g2.restore();
 }
+randomGen();
 const msgEl = document.getElementById("msg");
 function msg(t) { msgEl.textContent = t; }
 const video = document.createElement("video"); video.muted = true; video.playsInline = true;
@@ -715,7 +758,7 @@ freezeBtn.onclick = toggleFreeze;
 function runAct(a) {
   if (a.startsWith("scene")) return sceneHit(+a.slice(5));
   ({ play: () => media.toggle(), clear: clearLoop, freeze: toggleFreeze, rec: toggleRec, arm: () => toggleArm(),
-     crt: () => setParam("crt", V.crt ? 0 : 1) })[a]?.();
+     crt: () => setParam("crt", V.crt ? 0 : 1), gen: () => { randomGen(); if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); } } })[a]?.();
 }
 refreshActMarks();
 
@@ -772,6 +815,7 @@ document.getElementById("maskFile").onchange = e => {
   }
 };
 document.getElementById("reset").onclick = clearLoop;
+document.getElementById("genRand").onclick = () => runAct("gen");
 const goFull = () => { try { viewEl.requestFullscreen()?.catch(() => {}); } catch(e){} };
 document.getElementById("full").onclick = goFull;
 document.getElementById("rand").onclick = () => {
@@ -800,6 +844,7 @@ addEventListener("keydown", e => {
   if (k === "n") toggleRec();
   if (k === "c") runAct("crt");
   if (k === "p") setPicking(!picking);
+  if (k === "g") runAct("gen");
   if (k === "escape" && picking) setPicking(false);
   if (k === "h") { const u = document.getElementById("ui"); u.style.display = u.style.display === "none" ? "" : "none"; }
 });
