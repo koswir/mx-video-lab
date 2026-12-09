@@ -41,6 +41,11 @@
   .obj-h input[type=color] { width:30px; height:22px; padding:0; border:1px solid #333; background:#222; }
   .obj-h button { margin:0; padding:2px 7px; }
   .obj .row { grid-template-columns:84px 1fr 40px; margin:1px 0; }
+  .list { margin:4px 0; }
+  .li { display:flex; gap:6px; align-items:center; padding:3px 6px; border:1px solid #2a2a2a; border-radius:3px; margin:2px 0; cursor:pointer; background:#161616; }
+  .li b { color:#888; width:22px; } .li span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .li.on { border-color:#4c8; background:#1b2a20; } .li button { margin:0; padding:0 6px; }
+  .tabs button { padding:5px 2px; }
   label.ck { display:inline-flex; gap:4px; align-items:center; color:#aaa; margin:2px 0; }
   #masters .scene { border-color:#555; }
   .obj label.ck { display:inline-flex; gap:4px; align-items:center; margin-right:10px; color:#aaa; }
@@ -59,12 +64,12 @@
 <div id="view"><div id="yt"><div id="ytPlayer"></div></div><div id="cover"></div><canvas id="c" width="960" height="720"></canvas></div>
 <div id="ui">
   <h1>MX feedback — pętla PROGRAM OUT → SOURCE</h1>
-  <div class="tabs"><button data-tab="tabMain" class="on">Mikser</button><button data-tab="tabShapes">Figury</button></div>
+  <div class="tabs"><button data-tab="tabMain" class="on">Mikser</button><button data-tab="tabClips">Klipy</button><button data-tab="tabShapes">Figury</button><button data-tab="tabCrt">CRT</button></div>
+  <div id="msg"></div>
   <div id="tabMain">
   <div>
     <select id="src"><option value="gen">Wejście: generator</option><option value="black">Wejście: czarne</option></select>
     <button id="cam">Kamera / grabber…</button>
-    <label style="display:inline-block;margin-top:4px">Plik wideo: <input type="file" id="file" accept="video/*" style="width:180px"></label>
   </div>
   <div>
     <button id="reset">Wyczyść pętlę</button><button class="learn" data-act="clear" title="MIDI learn">●</button>
@@ -86,16 +91,6 @@
       <option value="fill">Proporcje: rozciągnij na cały ekran</option>
     </select>
   </div>
-  <div id="msg"></div>
-  <h2>Film (plik / YouTube)</h2>
-  <div><input type="text" id="ytUrl" placeholder="Link YouTube" style="width:190px"> <button id="ytLoad">Załaduj</button></div>
-  <div><button id="ytCap" disabled>Przechwyć YouTube…</button></div>
-  <div id="ytBox"></div>
-  <div><button id="play">⏯ Play / pauza</button><button class="learn" data-act="play" title="MIDI learn">●</button> <span id="tm">--:--</span></div>
-  <div id="filmSliders"></div>
-  <div><button id="arm" title="Następne kliknięcie sceny zapisze w niej aktualne miejsce i prędkość">✎ Zapisz do sceny</button><button class="learn" data-act="arm" title="MIDI learn">●</button>
-    <label class="ck"><input type="checkbox" class="sync" data-set="video"> sync z masterem</label></div>
-  <div class="scenes" id="scenes"></div>
   <h2>Sceny (cały obraz)</h2>
   <div class="note" style="margin-top:0">Zapamiętują wszystkie suwaki (bez filmu i maski). Puste = zapis, pełne = przejście, Shift+klik = nadpisz, prawy klik = wyczyść. Morph to czas płynnego przejścia. Pady MIDI: nuty 60–67.</div>
   <div id="sceneSliders"></div>
@@ -105,25 +100,50 @@
   <div><button id="rec">● Nagrywaj</button><button class="learn" data-act="rec" title="MIDI learn">●</button> <span id="recInfo"></span></div>
   <div id="recLinks"></div>
   <div id="sliders">
-    <h2>Klucz i maska</h2>
+    <h2>Chroma key</h2>
     <div><button id="pick" title="Kliknij, a potem kliknij w obraz: pobiera kolor z wejścia i włącza chroma key">🎯 Pipeta</button>
       <input type="color" id="keyCol" value="#00ff00" title="Kolor chroma key"> <span id="keyHex">#00ff00</span></div>
-    <div><label>Maska wipe (obraz / wideo): <input type="file" id="maskFile" accept="image/*,video/*" style="width:150px"></label></div>
-    <div><button id="mplay">⏯ Maska play / pauza</button><button class="learn" data-act="mplay" title="MIDI learn">●</button> <span id="mtm">--:--</span></div>
-    <div id="maskSliders"></div>
-    <div><label class="ck"><input type="checkbox" class="sync" data-set="mask"> sync z masterem</label>
-      <span class="note">sceny maski wideo: nuty 52–59</span></div>
-    <div class="scenes" id="maskScenes"></div>
   </div>
   <div>
     <button id="save">Zapisz preset</button><button id="load">Wczytaj</button>
   </div>
   <div class="note">
     Kropka przy suwaku = MIDI learn: kliknij, potem rusz gałką w kontrolerze.<br>
-    Sceny: puste pole = zapis, pełne = skok. Shift+klik albo „✎” = nadpisz, prawy klik = wyczyść. Pady MIDI: nuty 36–43 (C1–G1) to sceny 1–8, a kropką ● przy przycisku przypiszesz inną nutę lub CC.<br>
+    Pady MIDI: 36–43 sceny klipów, 44–51 figury, 52–59 maski, 60–67 sceny całości, 68–75 master. Kropką ● przy przycisku przypiszesz inną nutę lub CC.<br>
     Skróty: <b>Spacja</b> play/pauza, <b>1–8</b> sceny (<b>Shift</b> = zapis), <b>N</b> nagrywanie, <b>C</b> CRT, <b>P</b> pipeta, <b>G</b> losuj figury, <b>W</b> losuj wipe, <b>Z</b> następny zestaw figur, <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
   </div>
   <div class="note" id="midi">MIDI: …</div>
+  </div>
+  <div id="tabClips" hidden>
+  <h2>Klipy wideo</h2>
+  <div><label><button type="button" onclick="this.nextElementSibling.click()">+ Dodaj klipy…</button><input type="file" id="file" accept="video/*" multiple hidden></label>
+    <span class="note">klik na klipie = odpal</span></div>
+  <div class="list" id="clipList"></div>
+  <h2>YouTube</h2>
+  <div><input type="text" id="ytUrl" placeholder="Link YouTube" style="width:190px"> <button id="ytLoad">Załaduj</button></div>
+  <div><button id="ytCap" disabled>Przechwyć YouTube…</button></div>
+  <div id="ytBox"></div>
+  <h2>Transport i sceny klipów</h2>
+  <div><button id="play">⏯ Play / pauza</button><button class="learn" data-act="play" title="MIDI learn">●</button> <span id="tm">--:--</span></div>
+  <div id="filmSliders"></div>
+  <div><button id="arm" title="Następne kliknięcie sceny zapisze w niej aktualne miejsce i prędkość">✎ Zapisz do sceny</button><button class="learn" data-act="arm" title="MIDI learn">●</button>
+    <label class="ck"><input type="checkbox" class="sync" data-set="video"> sync z masterem</label></div>
+  <div class="scenes" id="scenes"></div>
+  <div class="note" style="margin-top:0">Scena pamięta klip, moment i prędkość. Puste = zapis, pełne = skok (przełącza też klip). Shift+klik albo „✎” = nadpisz, prawy klik = wyczyść.</div>
+  <h2>Maski wipe (obraz / wideo)</h2>
+  <div><label><button type="button" onclick="this.nextElementSibling.click()">+ Dodaj maski…</button><input type="file" id="maskFile" accept="image/*,video/*" multiple hidden></label>
+  <span class="note">klik = maska + tryb wipe</span></div>
+  <div class="list" id="maskList"></div>
+  <div><button id="mplay">⏯ Maska play / pauza</button><button class="learn" data-act="mplay" title="MIDI learn">●</button> <span id="mtm">--:--</span></div>
+  <div id="maskSliders"></div>
+  <div><label class="ck"><input type="checkbox" class="sync" data-set="mask"> sync z masterem</label>
+    <span class="note">nuty 52–59</span></div>
+  <div class="scenes" id="maskScenes"></div>
+  <div class="note" style="margin-top:0">Scena maski pamięta plik maski, a dla wideo także moment i prędkość.</div>
+  </div>
+  <div id="tabCrt" hidden>
+    <div class="note" style="margin-top:0">Działa tylko na podgląd i nagranie, nie wraca do pętli. Klawisz C: CRT wł/wył.</div>
+    <div id="crtSliders"></div>
   </div>
   <div id="tabShapes" hidden>
     <div class="note" style="margin-top:0">Figury generatora (wejście „generator”). Zmiany widać od razu.</div>
@@ -213,7 +233,7 @@ let freeze = false;
 
 // ---------------------------------------------------------------- UI
 const sl = document.getElementById("sliders"), inputs = {};
-const BOXES = { Film: "filmSliders", Maska: "maskSliders", Sceny: "sceneSliders" };
+const BOXES = { Film: "filmSliders", Maska: "maskSliders", Sceny: "sceneSliders", "Monitor i CRT (tylko podgląd i nagranie)": "crtSliders" };
 let morph = null;                            // trwające przejście między scenami
 const MODES = ["mix", "luma key", "wipe", "key odwr.", "chroma"];
 const SHAPES = ["koło", "kwadrat", "romb", "gwiazda", "krzyż", "poziomy", "pionowy", "ukos", "żaluzje", "zegar", "maska"];
@@ -552,7 +572,7 @@ randomGen();
 // ---------------------------------------------------------------- zakładki panelu
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
-  for (const id of ["tabMain", "tabShapes"]) document.getElementById(id).hidden = id !== b.dataset.tab;
+  for (const id of ["tabMain", "tabClips", "tabShapes", "tabCrt"]) document.getElementById(id).hidden = id !== b.dataset.tab;
   if (b.dataset.tab === "tabShapes") renderObjs();
 });
 
@@ -746,11 +766,48 @@ srcSel.onchange = async () => {
     setMedia(null);
   } catch (e) { msg("Nie udało się otworzyć kamery: " + e.name); }
 };
+// lista klipów: klik odpala, scena pamięta klip (klucz = nazwa + rozmiar pliku)
+const clips = [], clipListEl = document.getElementById("clipList");
+let clipCur = -1, clipStart = null;
+const esc = t => t.replace(/[<>&"]/g, c => `&#${c.charCodeAt(0)};`);
+function renderClips() {
+  clipListEl.innerHTML = clips.map((c, i) => `<div class="li${i === clipCur && media.kind === "file" ? " on" : ""}" data-i="${i}"><b>K${i + 1}</b><span title="${esc(c.name)}">${esc(c.name)}</span><button data-x="${i}" title="Usuń z listy">×</button></div>`).join("")
+    || `<div class="note" style="margin:0">Brak klipów. Dodaj jeden albo kilka plików naraz.</div>`;
+}
+function selectClip(i, start = null) {
+  const c = clips[i]; if (!c) return;
+  if (i === clipCur && media.kind === "file") {          // ten sam klip: tylko skok
+    if (start) { lastScrub = performance.now(); media.seek(start.t); media.play(); }
+    return;
+  }
+  clipCur = i; fileURL = c.url; fileKey = c.key; clipStart = start;
+  useFile(); addSrcOption("file", "Wejście: klip wideo"); srcSel.value = "file"; setMedia("file");
+}
+video.addEventListener("loadedmetadata", () => {
+  if (media.kind !== "file") return;
+  media.rate(2 ** V.speed);
+  if (clipStart) { lastScrub = performance.now(); video.currentTime = Math.min(clipStart.t, Math.max(0, video.duration - .05)); clipStart = null; }
+});
+clipListEl.onclick = e => {
+  const x = e.target.closest("[data-x]");
+  if (x) {
+    const i = +x.dataset.x;
+    if (i === clipCur) { clipCur = -1; fileURL = null; if (media.kind === "file") { srcSel.value = "gen"; stopCam(); setMedia(null); } }
+    else if (i < clipCur) clipCur--;
+    URL.revokeObjectURL(clips[i].url); clips.splice(i, 1); renderClips(); renderScenes(); return;
+  }
+  const r = e.target.closest(".li"); if (r) selectClip(+r.dataset.i);
+};
 document.getElementById("file").onchange = e => {
-  const f = e.target.files[0]; if (!f) return;
-  if (fileURL) URL.revokeObjectURL(fileURL);
-  fileURL = URL.createObjectURL(f); fileKey = f.name + ":" + f.size;
-  useFile(); addSrcOption("file", "Wejście: plik wideo"); srcSel.value = "file"; setMedia("file");
+  let first = -1;
+  for (const f of e.target.files) {
+    const key = "f:" + f.name + ":" + f.size;
+    let i = clips.findIndex(c => c.key === key);
+    if (i < 0) { clips.push({ name: f.name, key, url: URL.createObjectURL(f) }); i = clips.length - 1; }
+    if (first < 0) first = i;
+  }
+  e.target.value = "";
+  if (first >= 0) { if (clipCur < 0 || media.kind !== "file") selectClip(first); renderClips(); renderScenes(); }
 };
 
 // ---------------------------------------------------------------- film: transport, skrecz, prędkość
@@ -773,7 +830,7 @@ const media = {
     }
   },
   seek(t) { const d = this.dur(); if (!d) return; pendingSeek = Math.max(0, Math.min(t, d - .05)); flushSeek(); },
-  key() { return this.kind === "file" ? "f:" + fileKey : this.kind === "yt" ? "y:" + ytId : null; },
+  key() { return this.kind === "file" ? fileKey : this.kind === "yt" ? "y:" + ytId : null; },
 };
 function flushSeek() {
   if (pendingSeek == null) return;
@@ -793,7 +850,8 @@ addEventListener("pointerup", () => { if (scrubbing) { scrubbing = false; lastSc
 function setMedia(kind) {
   media.kind = kind; pendingSeek = null;
   if (kind) media.rate(2 ** V.speed);
-  loadScenes();
+  if (kind !== "file") clipStart = null;
+  renderClips(); renderScenes();
 }
 const tmEl = document.getElementById("tm");
 function mediaTick() {
@@ -812,34 +870,47 @@ scenesEl.innerHTML = Array.from({ length: 8 }, (_, i) =>
   `<div class="sc"><button class="scene" data-i="${i}"><b>${i + 1}</b><small>—</small></button><button class="learn" data-act="scene${i}" title="MIDI learn">●</button></div>`).join("");
 const sceneBtns = [...scenesEl.querySelectorAll(".scene")];
 let scenes = Array(8).fill(null), armed = false;
-function loadScenes() {
-  scenes = Array(8).fill(null);
-  const k = media.key();
-  if (k) { try { JSON.parse(store.get("mxfbScenes:" + k) || "[]").slice(0, 8).forEach((x, i) => scenes[i] = x); } catch (e) {} }
-  renderScenes();
+try { JSON.parse(store.get("mxfbClipScenes") || "[]").slice(0, 8).forEach((x, i) => scenes[i] = x && x.k ? x : null); } catch (e) {}
+function saveScenes() { store.set("mxfbClipScenes", JSON.stringify(scenes)); }
+function clipTag(k) {
+  if (k.startsWith("y:")) return "YT";
+  const i = clips.findIndex(c => c.key === k); return i < 0 ? "?" : "K" + (i + 1);
 }
-function saveScenes() { const k = media.key(); if (k) store.set("mxfbScenes:" + k, JSON.stringify(scenes)); }
 function renderScenes() {
   sceneBtns.forEach((b, i) => {
     const s = scenes[i]; b.classList.toggle("set", !!s);
-    b.querySelector("small").textContent = s ? `${fmtTime(s.t)} ${s.s.toFixed(2)}×` : "—";
+    b.querySelector("small").textContent = s ? `${clipTag(s.k)} ${fmtTime(s.t)}` : "—";
+    b.title = s ? `${s.k.startsWith("y:") ? "YouTube " + s.k.slice(2) : s.k.slice(2).replace(/:\d+$/, "")} · ${fmtTime(s.t)} · ${s.s.toFixed(2)}×` : "";
   });
 }
 function flash(b) { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 150); }
 function toggleArm(on = !armed) { armed = on; document.getElementById("arm").classList.toggle("on", armed); }
 function sceneSave(i) {
-  scenes[i] = { t: media.time(), s: 2 ** V.speed }; saveScenes(); renderScenes(); toggleArm(false); flash(sceneBtns[i]);
+  scenes[i] = { k: media.key(), t: media.time(), s: 2 ** V.speed }; saveScenes(); renderScenes(); toggleArm(false); flash(sceneBtns[i]);
   msg(`Scena ${i + 1}: ${fmtTime(scenes[i].t)}, ${scenes[i].s.toFixed(2)}×`);
 }
 function sceneHit(i, forceSave = false) {
-  if (!media.kind) { msg("Najpierw wczytaj plik wideo albo YouTube."); return; }
   const s = scenes[i];
-  if (forceSave || armed || !s) return sceneSave(i);       // puste pole = zapis, jak w samplerze
+  if (forceSave || armed || !s) {                          // puste pole = zapis, jak w samplerze
+    if (!media.kind) { msg("Najpierw odpal klip albo YouTube (zakładka Klipy)."); return; }
+    return sceneSave(i);
+  }
   sceneRecall(i);
 }
 function sceneRecall(i) {                    // tylko skok, bez zapisu (używa go też master)
-  const s = scenes[i]; if (!media.kind || !s) return;
+  const s = scenes[i]; if (!s) return;
   lastYtSeek = 0; lastScrub = performance.now();
+  if (s.k !== media.key()) {                 // scena z innego klipu: przełącz
+    if (s.k.startsWith("y:")) {
+      if (!ytPlayer || !ytStream) { msg(`Scena ${i + 1} jest z YouTube: najpierw załaduj i przechwyć YouTube.`); return; }
+      ytId = s.k.slice(2); ytPlayer.loadVideoById({ videoId: ytId, startSeconds: s.t });
+      if (media.kind !== "yt") { useStream(ytStream); addSrcOption("yt", "Wejście: YouTube"); srcSel.value = "yt"; setMedia("yt"); }
+      setParam("speed", Math.log2(s.s)); flash(sceneBtns[i]); return;
+    }
+    const ci = clips.findIndex(c => c.key === s.k);
+    if (ci < 0) { msg(`Scena ${i + 1}: klipu „${s.k.slice(2).replace(/:\d+$/, "")}” nie ma na liście. Dodaj go w zakładce Klipy.`); return; }
+    setParam("speed", Math.log2(s.s)); selectClip(ci, s); flash(sceneBtns[i]); return;
+  }
   media.seek(s.t); setParam("speed", Math.log2(s.s)); media.play(); flash(sceneBtns[i]);
 }
 sceneBtns.forEach((b, i) => {
@@ -1056,24 +1127,57 @@ cv.addEventListener("click", e => {
 
 // ---------------------------------------------------------------- maska wipe z obrazu albo wideo
 let hasMask = false, maskVid = null, maskURL = null, maskKey = null;
-document.getElementById("maskFile").onchange = e => {
-  const f = e.target.files[0]; if (!f) return;
-  if (maskURL) URL.revokeObjectURL(maskURL);
-  if (maskVid) { maskVid.pause(); maskVid = null; }
-  maskURL = URL.createObjectURL(f); maskKey = f.type.startsWith("video/") ? f.name + ":" + f.size : null;
-  const done = () => { hasMask = true; setParam("wipeShape", 10); setParam("mode", 2);
-    msg("Maska wczytana. Ruszaj „Wipe (pozycja)”: ciemne miejsca maski przechodzą w pętlę pierwsze, jasne ostatnie."); };
-  if (f.type.startsWith("video/")) {
-    maskVid = document.createElement("video"); maskVid.muted = true; maskVid.loop = true; maskVid.playsInline = true;
-    maskVid.src = maskURL; maskVid.playbackRate = 2 ** V.mspeed; maskVid.addEventListener("seeked", flushMaskSeek);
+const masks = [], maskListEl = document.getElementById("maskList");
+let maskCur = -1;
+function renderMasks() {
+  maskListEl.innerHTML = masks.map((c, i) => `<div class="li${i === maskCur ? " on" : ""}" data-i="${i}"><b>M${i + 1}</b><span title="${esc(c.name)}">${c.video ? "▶ " : ""}${esc(c.name)}</span><button data-x="${i}" title="Usuń z listy">×</button></div>`).join("")
+    || `<div class="note" style="margin:0">Brak masek. Dodaj obrazy albo wideo (jasność = kolejność wipe).</div>`;
+}
+const setRate = (v, r) => { v.defaultPlaybackRate = r; v.playbackRate = r; };
+function selectMask(i, start = null) {       // start = scena maski {t, s}; bez sceny: włącza tryb wipe z maską
+  const c = masks[i]; if (!c) return;
+  if (maskVid && maskVid !== c.vid) maskVid.pause();
+  maskCur = i; maskKey = c.key; maskURL = c.url; mPending = null;
+  const done = () => { hasMask = true; if (!start) { setParam("wipeShape", 10); setParam("mode", 2);
+    msg("Maska włączona. Ruszaj „Wipe (pozycja)”: ciemne miejsca maski przechodzą w pętlę pierwsze, jasne ostatnie."); } };
+  if (c.video) {
+    if (!c.vid) {
+      const v = c.vid = document.createElement("video"); v.muted = true; v.loop = true; v.playsInline = true; v.src = c.url;
+      v.addEventListener("seeked", flushMaskSeek);
+      v.addEventListener("loadedmetadata", () => { if (v.startAt != null) { v.currentTime = Math.min(v.startAt, v.duration - .05); v.startAt = null; } });
+    }
+    maskVid = c.vid; setRate(maskVid, 2 ** V.mspeed);
+    if (start) { mLastScrub = performance.now(); if (maskDur()) maskSeek(start.t); else maskVid.startAt = start.t; }
     maskVid.play().then(done, () => msg("Nie udało się odtworzyć wideo maski."));
   } else {
-    const img = new Image();
-    img.onload = () => { gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); done(); };
-    img.onerror = () => msg("Nie udało się wczytać obrazu maski.");
-    img.src = maskURL;
+    maskVid = null;
+    const up = () => { gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, c.img); done(); };
+    if (c.img && c.img.naturalWidth) up();
+    else { c.img = new Image(); c.img.onload = () => { if (maskCur === i) up(); }; c.img.onerror = () => msg("Nie udało się wczytać obrazu maski."); c.img.src = c.url; }
   }
-  loadMaskScenes();
+  renderMasks();
+}
+maskListEl.onclick = e => {
+  const x = e.target.closest("[data-x]");
+  if (x) {
+    const i = +x.dataset.x, c = masks[i];
+    if (c.vid) { c.vid.pause(); c.vid.removeAttribute("src"); c.vid.load(); }
+    if (i === maskCur) { maskCur = -1; maskVid = null; hasMask = false; maskKey = null; }
+    else if (i < maskCur) maskCur--;
+    URL.revokeObjectURL(c.url); masks.splice(i, 1); renderMasks(); maskBank.render(); return;
+  }
+  const r = e.target.closest(".li"); if (r) selectMask(+r.dataset.i);
+};
+document.getElementById("maskFile").onchange = e => {
+  let first = -1;
+  for (const f of e.target.files) {
+    const key = "m:" + f.name + ":" + f.size;
+    let i = masks.findIndex(c => c.key === key);
+    if (i < 0) { masks.push({ name: f.name, key, url: URL.createObjectURL(f), video: f.type.startsWith("video/") }); i = masks.length - 1; }
+    if (first < 0) first = i;
+  }
+  e.target.value = "";
+  if (first >= 0) { selectMask(first); maskBank.render(); }
 };
 // ---------------------------------------------------------------- banki 8 pól (sceny maski, sceny całości)
 // Puste pole = zapis, pełne = przywołanie, Shift+klik = nadpisz, prawy klik = wyczyść.
@@ -1106,11 +1210,11 @@ function flushMaskSeek() {
   maskVid.currentTime = mPending; mPending = null;
 }
 function maskSeek(t) { const d = maskDur(); if (!d) return; mPending = Math.max(0, Math.min(t, d - .05)); flushMaskSeek(); }
-function maskToggle() { if (!maskVid) { msg("Najpierw wczytaj maskę wideo."); return; } maskVid.paused ? maskVid.play().catch(() => {}) : maskVid.pause(); }
+function maskToggle() { if (!maskVid) { msg("Wybierz maskę wideo w zakładce Klipy."); return; } maskVid.paused ? maskVid.play().catch(() => {}) : maskVid.pause(); }
 document.getElementById("mplay").onclick = maskToggle;
 FMT.mpos = v => fmtTime(v * maskDur());
 HOOK.mpos = () => { mLastScrub = performance.now(); maskSeek(V.mpos * maskDur()); };
-HOOK.mspeed = () => { if (maskVid) maskVid.playbackRate = 2 ** V.mspeed; };
+HOOK.mspeed = () => { if (maskVid) setRate(maskVid, 2 ** V.mspeed); };
 inputs.mpos.inp.addEventListener("pointerdown", () => mScrubbing = true);
 addEventListener("pointerup", () => { if (mScrubbing) { mScrubbing = false; mLastScrub = performance.now(); } });
 function maskTick() {
@@ -1121,29 +1225,30 @@ function maskTick() {
   if (!mScrubbing && performance.now() - mLastScrub > 400) { inputs.mpos.inp.value = t / d; inputs.mpos.upd(); }
 }
 
-// sceny maski wideo: moment startu + prędkość, osobno dla każdego pliku maski
+// sceny maski: plik maski + (dla wideo) moment i prędkość
 let maskScenes = Array(8).fill(null);
-function loadMaskScenes() {
-  maskScenes = Array(8).fill(null);
-  if (maskKey) { try { JSON.parse(store.get("mxfbMaskScenes:" + maskKey) || "[]").slice(0, 8).forEach((x, i) => maskScenes[i] = x); } catch (e) {} }
-  maskBank.render();
-}
-function saveMaskScenes() { if (maskKey) store.set("mxfbMaskScenes:" + maskKey, JSON.stringify(maskScenes)); }
+try { JSON.parse(store.get("mxfbMaskScenes2") || "[]").slice(0, 8).forEach((x, i) => maskScenes[i] = x && x.k ? x : null); } catch (e) {}
+function loadMaskScenes() { maskBank.render(); }
+function saveMaskScenes() { store.set("mxfbMaskScenes2", JSON.stringify(maskScenes)); }
+const maskTag = k => { const i = masks.findIndex(c => c.key === k); return i < 0 ? "?" : "M" + (i + 1); };
 const maskBank = makeBank(document.getElementById("maskScenes"), "mask", {
   has: i => !!maskScenes[i],
-  label: i => maskScenes[i] ? `${fmtTime(maskScenes[i].t)} ${maskScenes[i].s.toFixed(2)}×` : "—",
+  label: i => { const s = maskScenes[i]; if (!s) return "—"; const c = masks.find(c => c.key === s.k); return maskTag(s.k) + (c && !c.video ? "" : " " + fmtTime(s.t)); },
   save(i) {
-    if (!maskVid) { msg("Sceny maski działają z maską wideo (wczytaj plik wideo jako maskę)."); return false; }
-    maskScenes[i] = { t: maskVid.currentTime, s: 2 ** V.mspeed }; saveMaskScenes();
-    msg(`Scena maski ${i + 1}: ${fmtTime(maskScenes[i].t)}, ${maskScenes[i].s.toFixed(2)}×`);
+    if (maskCur < 0) { msg("Najpierw dodaj i wybierz maskę."); return false; }
+    maskScenes[i] = { k: masks[maskCur].key, t: maskVid ? maskVid.currentTime : 0, s: 2 ** V.mspeed }; saveMaskScenes();
+    msg(`Scena maski ${i + 1}: M${maskCur + 1}${maskVid ? ", " + fmtTime(maskScenes[i].t) + ", " + maskScenes[i].s.toFixed(2) + "×" : ""}`);
   },
   recall(i) {
-    if (!maskVid) return;
-    const s = maskScenes[i]; mLastScrub = performance.now();
-    maskSeek(s.t); setParam("mspeed", Math.log2(s.s)); maskVid.play().catch(() => {});
+    const s = maskScenes[i], ci = masks.findIndex(c => c.key === s.k);
+    if (ci < 0) { msg(`Scena maski ${i + 1}: pliku „${s.k.slice(2).replace(/:\d+$/, "")}” nie ma na liście. Dodaj go w zakładce Klipy.`); return; }
+    if (masks[ci].video) setParam("mspeed", Math.log2(s.s));
+    if (ci !== maskCur) return selectMask(ci, s);
+    if (maskVid) { mLastScrub = performance.now(); maskSeek(s.t); maskVid.play().catch(() => {}); }
   },
   clear(i) { maskScenes[i] = null; saveMaskScenes(); },
 });
+renderMasks(); renderClips(); renderScenes();
 
 // ---------------------------------------------------------------- sceny całości z morphem
 const SCENE_EXCL = ["pos", "speed", "mpos", "mspeed", "morph"];

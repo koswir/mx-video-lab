@@ -88,11 +88,11 @@ Dla pliku wideo i YouTube:
 - **Pozycja (skrecz):** suwak, który podąża za filmem. Ruszony ręką albo z MIDI CC przewija film.
   Z pliku przewijanie jest płynne. YouTube przy każdym skoku dociąga dane, więc skrecz jest szarpany.
 - **Prędkość:** od 0.125× do 4× (YouTube: 0.25×–2×). Środek suwaka to 1×.
-- **8 scen:** każda pamięta miejsce startu i prędkość.
+- **8 scen:** każda pamięta klip, miejsce startu i prędkość.
   - Kliknięcie pustej sceny zapisuje aktualne miejsce. Kliknięcie pełnej skacze do niej i odtwarza.
   - Nadpisanie: Shift+klik albo przycisk „✎ Zapisz do sceny”, potem scena. Prawy klik czyści scenę.
   - Pady MIDI: nuty 36–43 (C1–G1) to od razu sceny 1–8. Kropką ● przy scenie przypiszesz inną nutę albo CC.
-  - Sceny zapisują się w przeglądarce osobno dla każdego pliku i filmu z YouTube.
+  - Sceny są wspólne dla całej listy klipów: scena z innego klipu przełącza na niego.
 - Kropką ● możesz też przypisać nutę lub CC do: play/pauza, wyczyść pętlę, freeze, zapis sceny, nagrywanie.
 
 ![CRT i sceny](docs/crt_i_sceny.jpg)
@@ -142,11 +142,23 @@ Klik w puste pole zapisuje, w pełne przywołuje, `Shift`+klik nadpisuje, prawy 
 a reszta suwaków przechodzi płynnie. Ruszenie suwaka w trakcie przejścia przerywa morph tylko dla niego.
 Pady MIDI: nuty 60–67.
 
-### Sceny maski wideo
+### Zakładki panelu
 
-Gdy maską jest plik wideo, ma ona własny transport (play/pauza, pozycja, prędkość) i 8 scen
-(moment + prędkość), działających tak samo jak sceny filmu. Sceny zapamiętują się osobno dla każdego pliku.
-Pady MIDI: nuty 52–59.
+- **Mikser**: wejście, master, sceny całego obrazu, nagrywanie i wszystkie parametry pętli.
+- **Klipy**: lista klipów wideo, YouTube, transport i sceny klipów, lista masek wipe i sceny masek.
+- **Figury**: edytor figur generatora i ich sceny.
+- **CRT**: emulacja kineskopu i ustawienia monitora.
+
+### Listy klipów i masek, sceny
+
+W zakładce **Klipy** dodajesz naraz kilka plików wideo (K1, K2…) i kilka masek, obrazów albo wideo (M1, M2…).
+Klik na pozycji odpala klip albo włącza maskę w trybie wipe, a × usuwa ją z listy.
+
+Scena klipu pamięta **który klip**, moment i prędkość. Odpalenie sceny z innego klipu przełącza klip i skacze
+w zapisane miejsce. Tak samo scena maski pamięta plik maski, a dla wideo także moment i prędkość.
+Sceny zapamiętują się w przeglądarce, ale same pliki nie: po odświeżeniu strony dodaj je ponownie.
+Klip rozpoznawany jest po nazwie i rozmiarze, więc sceny znowu zadziałają.
+Pady MIDI: sceny klipów 36–43, sceny masek 52–59.
 
 ### Master 1–8
 
