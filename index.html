@@ -297,12 +297,21 @@ const P = [
   ["nega",   "Nega",                0, 1,   0,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["delay",  "Opóźnienie [klatki]", 1, 4,   1,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["strobe", "Strobe [co N klatek]",1, 25,  1,   1,    "Cyfrowy VIDEO1 (MX10)"],
+  ["bWarp",  "Jasność ciągnie linie",-1, 1,  0,   .001, "Circuit bending (enhancer)", 2],
+  ["bTear",  "Jasność zrywa synchro", 0, 1,  0,   .001, "Circuit bending (enhancer)"],
+  ["bRing",  "Ringing (zebra krawędzi)",0, 1, 0,   .001, "Circuit bending (enhancer)"],
+  ["bRingF", "Ringing: okres [px]", 2, 24,  6,   .01,  "Circuit bending (enhancer)"],
+  ["bStreak","Smugi w prawo",       0, 1,   0,   .001, "Circuit bending (enhancer)"],
+  ["bFold",  "Zawijanie jasności",  0, 1,   0,   .001, "Circuit bending (enhancer)"],
+  ["bRainbow","Jasność → tęcza",    0, 1,   0,   .001, "Circuit bending (enhancer)"],
+  ["glAddr", "Bufor: mieszanie adresów",0,1, 0,  .001, "Zakłócenia (glitch)"],
+  ["glFreeze","Bufor: zamrożone bloki",0, 1, 0,  .001, "Zakłócenia (glitch)"],
   ["glSync", "Utrata synchr. H",    0, 1,   0,   .001, "Zakłócenia (glitch)"],
   ["glJit",  "Drżenie linii",       0, 1,   0,   .001, "Zakłócenia (glitch)"],
   ["glRoll", "Skok / roll V",       0, 1,   0,   .001, "Zakłócenia (glitch)"],
   ["glSmear","Rozciąganie (S&H)",   0, 1,   0,   .001, "Zakłócenia (glitch)"],
   ["glChroma","Pasy koloru",        0, 1,   0,   .001, "Zakłócenia (glitch)"],
-  ["glDrop", "Dropouty / iskry",    0, 1,   0,   .001, "Zakłócenia (glitch)"],
+  ["glDrop", "Szum w polach (titler)",0, 1,  0,   .001, "Zakłócenia (glitch)"],
   ["glRate", "Tempo zakłóceń",      0, 1,   .3,  .001, "Zakłócenia (glitch)"],
   ["crt",      "CRT wł/wył",        0, 1,   0,   1,    "Monitor i CRT (tylko podgląd i nagranie)"],
   ["crtBlur",  "Rozmycie PAL",      0, 1,   .45, .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
@@ -364,7 +373,7 @@ function resetKeys(keys, what) {
   for (const k of keys) { if (k === "inp") continue; if (morph) delete morph.to[k]; setParam(k, P_DEF[k]); }
   msg(`Reset: ${what}.`);
 }
-const MIX_GROUPS = ["Mikser", "Korekcja wejścia", "Tor analogowy", "Geometria (timing)", "Cyfrowy VIDEO1 (MX10)", "Zakłócenia (glitch)"];
+const MIX_GROUPS = ["Mikser", "Korekcja wejścia", "Tor analogowy", "Geometria (timing)", "Cyfrowy VIDEO1 (MX10)", "Circuit bending (enhancer)", "Zakłócenia (glitch)"];
 document.querySelectorAll(".grpReset").forEach(b => b.onclick = () => resetKeys(P.filter(p => p[6] === b.dataset.g).map(p => p[0]), b.dataset.g));
 document.getElementById("mixReset").onclick = () => resetKeys(P.filter(p => MIX_GROUPS.includes(p[6])).map(p => p[0]), "wszystkie parametry miksera");
 document.getElementById("crtReset").onclick = () => resetKeys(P.filter(p => BOXES[p[6]] === "crtSliders").map(p => p[0]), "CRT i monitor");
@@ -470,7 +479,8 @@ uniform vec2 res;
 uniform float fb, mode, keyLo, keyHi, wipe, joyX, joyY;
 uniform float gain, lift, sat, hue, sharp, cdel, noise;
 uniform float tiltX, tiltY, fov;
-uniform float glSync, glJit, glRoll, glSmear, glChroma, glDrop, glRate;
+uniform float glSync, glJit, glRoll, glSmear, glChroma, glDrop, glRate, glAddr, glFreeze;
+uniform float bWarp, bTear, bRing, bRingF, bStreak, bFold, bRainbow;
 uniform float dx, dy, zoom, rot, digi, paint, mosaic, nega, t, aspect;
 uniform vec2 liveScale;
 uniform float keyPan, wipeShape, wipeSoft, wipeInv, ckTol, ckSoft, inBri, inCon, inSat, inGam, inHue, hasMask, pick;
@@ -518,7 +528,57 @@ vec2 glitchQ(vec2 q){
     if (gh2(vec2(b.x, tk + 4.)) < .5) { float n = mix(160., 6., gh2(vec2(b.x, tk + 3.))); q.x = (floor(q.x * n) + .5) / n; }
     else q.x = min(q.x, gh2(vec2(b.x, tk + 5.)));                          // jedna kolumna przeciągnięta w prawo
   }
+  if (glAddr > 0. && gh2(vec2(b.x, tk + 9.)) < glAddr * .8) {             // pomieszane linie adresowe bufora
+    ivec2 a = ivec2(q * res);
+    int bx = 2 + int(gh1(tk * 2.9 + b.x) * 6.), by = 1 + int(gh1(tk * 4.7 + b.x) * 5.);
+    a.x ^= (1 << bx); if (gh1(tk + b.x * .3) < glAddr) a.y ^= (1 << by);
+    if (gh1(tk * 7.7 + b.x) < glAddr * .5) a.x = (a.x & ~((1 << bx) - 1)) | ((a.x << 1) & ((1 << bx) - 1));   // bity przesunięte o 1
+    q = (vec2(a) + .5) / res;
+  }
   return q;
+}
+// --- zbendowany enhancer: zjawiska zależne od obrazu, linia po linii
+float lumAt(vec2 q){ return dot(texture(uLoop, q).rgb, vec3(.299, .587, .114)); }
+vec2 bendQ(vec2 q){
+  float thr = 1. - bTear * .8, acc = 0., over = 0.;
+  for (int i = 0; i < 10; i++) {                                          // jasność od lewej krawędzi do tego punktu
+    float l = lumAt(vec2(q.x * (float(i) + .5) / 10., q.y));
+    acc += l; over += max(l - thr, 0.);
+  }
+  acc /= 10.; over /= 10.;
+  q.x -= bWarp * acc * q.x * .35;                                         // jasne linie "ciągną" resztę linii
+  if (bTear > 0. && over > 0.) {                                          // przekroczony poziom: linia traci synchronizację
+    float ln = floor(q.y * res.y);
+    q.x = fract(q.x + over * q.x * 6. + (gh2(vec2(ln, floor(t * 25.))) - .5) * over * .6);
+  }
+  return q;
+}
+float bendY(float Y, vec2 q, inout vec2 C){
+  float px = 1. / res.x;
+  if (bRing > 0.) {                                                       // ringing: krawędź powtarza się jak zebra
+    float d = bRingF * px, r = 0., prev = lumAt(q - vec2(d, 0.));
+    for (int i = 1; i <= 8; i++) {
+      float nx = lumAt(q - vec2(float(i + 1) * d, 0.));
+      float e = prev - nx; e = sign(e) * max(abs(e) - .08, 0.);               // "core": drobne zmiany nie dzwonią
+      r += e * pow(.8, float(i)) * (mod(float(i), 2.) < .5 ? 1. : -1.);
+      prev = nx;
+    }
+    Y += r * bRing * 1.6; C += r * bRing * vec2(.3, -.4);
+  }
+  if (bStreak > 0.) {                                                     // jasne smugi ciągnące się w prawo
+    float sd = (1. + bStreak * 12.) * px, dec = .45 + bStreak * .4, m = Y;
+    for (int i = 1; i <= 8; i++) m = max(m, lumAt(q - vec2(float(i) * sd, 0.)) * .9 * pow(dec, float(i)));
+    Y = m;
+  }
+  if (bFold > 0.) {                                                       // zawijanie: jasność przechodzi w pasy konturowe
+    float f = Y * (1. + bFold * 7.);
+    Y = mix(Y, 1. - abs(fract(f * .5) * 2. - 1.), min(1., bFold * 2.) * smoothstep(.08, .3, Y));   // czerń zostaje czarna
+  }
+  if (bRainbow > 0.) {                                                    // jasność steruje fazą chromy: tęczowe wypełnienia
+    float a = Y * 6.2832 * (1. + bRainbow * 3.) + t * .7;
+    C = mix(C, vec2(cos(a), sin(a)) * (.2 + .3 * bRainbow) * min(1., Y * 1.5), bRainbow);
+  }
+  return Y;
 }
 vec3 glitchC(vec3 c, vec2 q){
   float tk = gTick(), ln = floor(q.y * res.y); vec2 b = gBand(ln, tk);
@@ -527,12 +587,11 @@ vec3 glitchC(vec3 c, vec2 q){
     y.yz = mix(y.yz, vec2(cos(a), sin(a)) * (.25 + .5 * glChroma) * (.3 + y.x), glChroma);
     c = clamp(toRGB * y, 0., 1.);
   }
-  if (glDrop > 0.) {                                                      // dropouty: kolorowe iskry i krótkie kreski
-    float w = 2. + 6. * gh1(ln + tk);
-    vec2 cell = vec2(floor(uv.x * res.x / w), ln);
-    float bandOn = step(gh2(vec2(b.x, tk + 8.)), .15 + glDrop * .6);    // iskry tylko w części pasów
-    if (gh2(cell + vec2(tk * 13.1, floor(t * 25.) * 1.7)) < glDrop * glDrop * .02 * bandOn) {
-      float k = gh2(cell + 3.7); c = k < .33 ? vec3(1., .25, .35) : k < .66 ? vec3(.25, 1., .35) : vec3(.35, .45, 1.);
+  if (glDrop > 0.) {                                                      // titler: pole o danej jasności wypełnia się losowymi pikselami
+    float L = dot(c, vec3(.299, .587, .114)), lo = gh1(tk * 4.1) * .75, hi = lo + .12 + .25 * glDrop;
+    if (L > lo && L < hi) {
+      float n = gh2(floor(uv * res * vec2(.5, 1.)) + fract(t * 7.31) * 91.);
+      if (n < glDrop) c = n < glDrop * .55 ? vec3(.8 + .2 * gh1(n * 77.)) : vec3(.04);
     }
   }
   return c;
@@ -579,7 +638,8 @@ float wipeMask(vec2 p){                    // 1 = wejście na żywo, 0 = pętla
 
 void main(){
   vec2 q = geom(uv);
-  if (glSync + glJit + glRoll + glSmear > 0.) q = glitchQ(q);
+  if (glSync + glJit + glRoll + glSmear + glAddr > 0.) q = glitchQ(q);
+  if (abs(bWarp) + bTear > 0.) q = bendQ(q);
   if (mosaic > .5) { vec2 b = mosaic / res; q = (floor(q/b)+.5)*b; }
   float px = 1./res.x;
   // --- luminancja: w torze cyfrowym 512 próbek/linię, plus peaking (ostrzenie)
@@ -591,6 +651,7 @@ void main(){
   vec2 C = vec2(0); for (int i=-3;i<=3;i++) C += yuvAt(q + vec2(cdel*px + float(i)*cw/7., 0)).yz;
   C /= 7.;
   // --- błąd fazy PAL / hue, nasycenie, wzmocnienie, lift
+  if (bRing + bStreak + bFold + bRainbow > 0.) Y = bendY(Y, q, C);
   float a = radians(hue); C = mat2(cos(a),sin(a),-sin(a),cos(a)) * C * sat;
   Y = Y*gain + lift;
   if (digi > .5) {                        // kwantyzacja 8 bit / paint 1..8 bit
@@ -619,6 +680,11 @@ void main(){
     outc = keyMix(loop, live, k);
   } else outc = mix(loop*fb, live, wipeMask(uv));                     // wipe (kształty, maska) + joystick
   outc += (hash(uv*res) - .5) * noise;
+  if (glFreeze > 0.) {                                                    // bufor: część bloków nie jest zapisywana (stoi)
+    float tk = gTick(), k = 1. + floor(gh1(tk * 2.3) * 3.);
+    vec2 bc = floor(uv * vec2(12., 9.) * k);
+    if (gh2(bc + tk * .37) < glFreeze * .45) outc = texture(uLoop, uv).rgb;
+  }
   o = vec4(clamp(outc,0.,1.), 1.);
 }`;
 

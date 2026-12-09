@@ -197,24 +197,40 @@ Działa jak kamera ustawiona krzywo do monitora w pętli: każde okrążenie dok
 ucieka w głąb jak tunel. Wartości są w stopniach na klatkę, suwak jest bardzo dokładny przy zerze
 (dwuklik = 0). Mała ogniskowa to szeroki kąt i mocna perspektywa, duża to prawie płasko.
 
-### Zakłócenia (glitch) w pętli
+### Circuit bending (enhancer)
 
-Grupa **Zakłócenia (glitch)** w zakładce Mikser. Działają na obrazie z pętli, więc z każdym okrążeniem
-się nawarstwiają (przy dużym feedbacku i wzmocnieniu > 1 zostają na długo).
+Grupa naśladuje zbendowane enhancery kompozytowe (Vivanco, Archer, Hama, Vidicraft Detailer).
+Zjawiska zależą od jasności obrazu i działają linia po linii, w pętli feedbacku się nawarstwiają.
 
-- **Utrata synchr. H**: pasy linii tracą synchronizację poziomą, przesuwają się i zawijają, z ukosem jak rwący się obraz.
+- **Jasność ciągnie linie** (−1…1): jasne fragmenty linii przesuwają jej dalszą część w poziomie,
+  więc obraz faluje za jasnymi obiektami. Ujemna wartość ciągnie w drugą stronę.
+- **Jasność zrywa synchro**: gdy linia przekroczy próg jasności, reszta linii traci synchronizację,
+  zawija się i drga (jak enhancer, który „wchodzi” w sygnał synchro).
+- **Ringing (zebra krawędzi)** i **Ringing: okres [px]**: krawędzie powtarzają się w gasnącą zebrę
+  z czerwono-niebieskim obrzeżem. Drobne zmiany są pomijane (jak „core” w Vidicrafcie), żeby czerń nie dzwoniła.
+- **Smugi w prawo**: jasne obiekty ciągną za sobą smugę w kierunku rysowania linii.
+- **Zawijanie jasności**: jasność przechodzi w pasy konturowe (wavefolding). Czerń zostaje czarna.
+- **Jasność → tęcza**: jasność steruje fazą koloru, więc wypełnienia i przejścia dostają tęczowe pasy.
+
+### Zakłócenia (glitch): bufor i synchronizacja
+
+- **Bufor: mieszanie adresów**: w pasach linii bity adresu pamięci są zamienione albo przesunięte,
+  więc obraz rozpada się na przetasowane bloki (jak zbendowany bufor AVE3 albo MX-1).
+- **Bufor: zamrożone bloki**: część bloków nie jest zapisywana i stoi, reszta obrazu płynie.
+- **Utrata synchr. H**: pasy linii przesuwają się, zawijają i rwą na ukos.
 - **Drżenie linii**: każda linia lekko drga w poziomie co klatkę.
 - **Skok / roll V**: cała ramka czasem podskakuje w pionie.
-- **Rozciąganie (S&H)**: w pasach obraz rozciąga się w bloki albo jedna kolumna jest przeciągnięta do końca linii.
+- **Rozciąganie (S&H)**: obraz w pasach rozciąga się w bloki albo jedna kolumna ciągnie się do końca linii.
 - **Pasy koloru**: linie w pasach dostają losowy, mocny kolor.
-- **Dropouty / iskry**: kolorowe kropki i krótkie kreski.
-- **Tempo zakłóceń**: jak często zmienia się układ pasów (2–30 razy na sekundę).
+- **Szum w polach (titler)**: obszar o określonej jasności wypełnia się srebrnym szumem pikseli
+  (jak zbendowany generator napisów); zakres jasności zmienia się z tempem zakłóceń.
+- **Tempo zakłóceń**: jak często zmienia się układ pasów i bloków (2–30 razy na sekundę).
 
-Wszystkie da się modulować LFO albo audio, np. utrata synchronizacji tylko na stopie.
+Wszystko da się modulować LFO albo audio. Przy wysokim feedbacku zacznij od małych wartości.
 
 ### Resetowanie
 
-- **⟲ reset** w nagłówku każdej sekcji (Mikser, Korekcja wejścia, Tor analogowy, Geometria, Cyfrowy VIDEO1, Zakłócenia)
+- **⟲ reset** w nagłówku każdej sekcji (Mikser, Korekcja wejścia, Tor analogowy, Geometria, Cyfrowy VIDEO1, Circuit bending, Zakłócenia)
   przywraca wartości domyślne tej sekcji.
 - **⟲ Reset miksera** (zakładka Mikser, obok „Wyczyść pętlę”) zeruje wszystkie te sekcje naraz.
 - **⟲ Reset CRT i monitora** w zakładce CRT.
