@@ -40,6 +40,14 @@ zestaw jest inny. Nowy wylosujesz przyciskiem „Losuj figury”, klawiszem `G` 
 - **+ Dodaj figurę** (nowa stoi na środku, ruch ustawisz suwakami), **Zatrzymaj / Wznów wszystkie**,
   **Losuj figury**.
 
+**Sceny figur:** 8 pól, działają jak sceny wideo. Puste pole zapisuje aktualne figury, pełne je wczytuje.
+Shift+klik nadpisuje, prawy klik czyści. Pady MIDI: nuty 44–51 (G#1–D#2), czyli zaraz za scenami
+wideo (36–43). Kropką ● przypiszesz inną nutę lub CC.
+
+**Zestawy figur:** zapis pod nazwą, wczytanie, usunięcie, **Następny zestaw** (klawisz `Z` albo pad MIDI)
+oraz **Eksport / Import** pliku `.json`, żeby wymieniać się zestawami. Sceny i zestawy zapisują się
+w przeglądarce, a figury wracają dokładnie w tym miejscu i stanie, w jakim były (zatrzymane też).
+
 ![Zakładka Figury](docs/figury.png)
 
 ### Tryby miksera, kształty wipe i klucze
@@ -129,7 +137,7 @@ na zielony. Przypisania zapamiętują się w przeglądarce. Web MIDI działa w C
 Obraz liczony jest zawsze w 720×576 (PAL), zmienia się tylko sposób wyświetlania.
 Na zewnętrznym monitorze: przeciągnij okno na monitor, ustaw proporcje, potem `F`.
 
-**Skróty:** `Spacja` play/pauza, `1`–`8` sceny (`Shift` = zapis), `N` nagrywanie, `C` CRT, `P` pipeta, `G` losuj figury, `W` losuj wipe, `F` pełny ekran,
+**Skróty:** `Spacja` play/pauza, `1`–`8` sceny (`Shift` = zapis), `N` nagrywanie, `C` CRT, `P` pipeta, `G` losuj figury, `W` losuj wipe, `Z` następny zestaw figur, `F` pełny ekran,
 `A` proporcje, `R` wyczyść pętlę, `S` freeze, `H` ukryj panel.
 
 Działa też jako plik otwarty lokalnie (dwuklik na `index.html`), bez serwera. Wyjątek: YouTube.

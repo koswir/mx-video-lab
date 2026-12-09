@@ -105,7 +105,7 @@
   <div class="note">
     Kropka przy suwaku = MIDI learn: kliknij, potem rusz gałką w kontrolerze.<br>
     Sceny: puste pole = zapis, pełne = skok. Shift+klik albo „✎” = nadpisz, prawy klik = wyczyść. Pady MIDI: nuty 36–43 (C1–G1) to sceny 1–8, a kropką ● przy przycisku przypiszesz inną nutę lub CC.<br>
-    Skróty: <b>Spacja</b> play/pauza, <b>1–8</b> sceny (<b>Shift</b> = zapis), <b>N</b> nagrywanie, <b>C</b> CRT, <b>P</b> pipeta, <b>G</b> losuj figury, <b>W</b> losuj wipe, <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
+    Skróty: <b>Spacja</b> play/pauza, <b>1–8</b> sceny (<b>Shift</b> = zapis), <b>N</b> nagrywanie, <b>C</b> CRT, <b>P</b> pipeta, <b>G</b> losuj figury, <b>W</b> losuj wipe, <b>Z</b> następny zestaw figur, <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
   </div>
   <div class="note" id="midi">MIDI: …</div>
   </div>
@@ -116,6 +116,16 @@
       <button id="objStopAll">⏸ Zatrzymaj wszystkie</button>
       <button id="objRand">Losuj figury</button>
     </div>
+    <h2>Sceny figur</h2>
+    <div class="note" style="margin-top:0">Puste = zapis, pełne = wczytaj. Shift+klik = nadpisz, prawy klik = wyczyść. Pady MIDI: nuty 44–51.</div>
+    <div class="scenes" id="figScenes"></div>
+    <h2>Zestawy figur</h2>
+    <div><input type="text" id="presName" placeholder="Nazwa zestawu" style="width:150px"> <button id="presSave">Zapisz</button></div>
+    <div><select id="presSel" style="width:150px"></select> <button id="presLoad">Wczytaj</button><button id="presDel">Usuń</button></div>
+    <div><button id="presNext" title="Następny zapisany zestaw (klawisz Z)">Następny zestaw ▸</button><button class="learn" data-act="presNext" title="MIDI learn">●</button>
+      <button id="presExp" title="Pobierz wszystkie zestawy jako plik .json">Eksport</button>
+      <label><button id="presImpBtn" type="button">Import</button><input type="file" id="presImp" accept=".json,application/json" hidden></label></div>
+    <h2>Figury</h2>
     <div id="objList"></div>
   </div>
 </div>
@@ -242,7 +252,7 @@ function onMidi(m) {
   if (ty === 0x90 && d2 > 0) {                                     // nuta = przycisk (pad)
     const nid = `n:${ch}:${d1}`;
     if (actLearn) return bindAct(nid);
-    const a = actMap[nid] ?? (d1 >= 36 && d1 <= 43 ? "scene" + (d1 - 36) : null);
+    const a = actMap[nid] ?? (d1 >= 36 && d1 <= 43 ? "scene" + (d1 - 36) : d1 >= 44 && d1 <= 51 ? "fig" + (d1 - 44) : null);
     if (a) runAct(a);
     return;
   }
@@ -566,6 +576,94 @@ document.getElementById("objStopAll").onclick = () => {
 };
 document.getElementById("objRand").onclick = () => { randomGen(); renderObjs(); };
 renderObjs();
+
+// ---------------------------------------------------------------- zestawy figur (presety)
+// Zapisywane w przeglądarce; figury wracają w tym samym miejscu i stanie (też zatrzymane).
+const presSel = document.getElementById("presSel"), presName = document.getElementById("presName");
+let shapePresets = {};
+try { shapePresets = JSON.parse(store.get("mxfbShapePresets") || "{}") || {}; } catch (e) {}
+function savePresets() { store.set("mxfbShapePresets", JSON.stringify(shapePresets)); }
+function cleanObjs(arr) {                       // tylko znane pola, bezpieczne wartości
+  const base = newObj();
+  return (Array.isArray(arr) ? arr : []).slice(0, 40).map(x => {
+    const o = { ...base };
+    for (const k in base) if (x && typeof x[k] === typeof base[k]) o[k] = x[k];
+    if (!GEN_TYPES.includes(o.type)) o.type = base.type;
+    return o;
+  });
+}
+function renderPresets(sel) {
+  const names = Object.keys(shapePresets).sort((a, b) => a.localeCompare(b, "pl"));
+  presSel.textContent = "";
+  if (!names.length) presSel.add(new Option("(brak zapisanych)", ""));
+  for (const n of names) presSel.add(new Option(`${n} (${shapePresets[n].length})`, n));
+  if (sel && names.includes(sel)) presSel.value = sel;
+}
+function loadPreset(n) {
+  if (!shapePresets[n]) return;
+  genObjs = cleanObjs(shapePresets[n]).map(o => ({ ...o }));
+  presSel.value = n; renderObjs();
+  if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); }
+  msg(`Zestaw figur: ${n}`);
+}
+document.getElementById("presSave").onclick = () => {
+  const n = presName.value.trim() || `Zestaw ${Object.keys(shapePresets).length + 1}`;
+  shapePresets[n] = genObjs.map(o => ({ ...o })); savePresets(); renderPresets(n); presName.value = "";
+  msg(`Zapisano zestaw „${n}” (${genObjs.length} figur).`);
+};
+document.getElementById("presLoad").onclick = () => loadPreset(presSel.value);
+presSel.ondblclick = () => loadPreset(presSel.value);
+document.getElementById("presDel").onclick = () => {
+  const n = presSel.value; if (!n) return;
+  delete shapePresets[n]; savePresets(); renderPresets(); msg(`Usunięto zestaw „${n}”.`);
+};
+function nextPreset() {
+  const names = Object.keys(shapePresets).sort((a, b) => a.localeCompare(b, "pl"));
+  if (!names.length) { msg("Brak zapisanych zestawów figur."); return; }
+  loadPreset(names[(names.indexOf(presSel.value) + 1) % names.length]);
+}
+document.getElementById("presNext").onclick = nextPreset;
+document.getElementById("presExp").onclick = () => {
+  const blob = new Blob([JSON.stringify({ mxfbShapePresets: 1, presets: shapePresets }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `mx-figury-${stamp()}.json`;
+  document.body.appendChild(a); try { a.click(); } catch (e) {} a.remove();
+};
+document.getElementById("presImpBtn").onclick = () => document.getElementById("presImp").click();
+document.getElementById("presImp").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = "";
+  try {
+    const d = JSON.parse(await f.text()), src = d && d.presets && typeof d.presets === "object" ? d.presets : null;
+    if (!src) throw new Error("to nie jest plik zestawów figur");
+    let n = 0;
+    for (const k in src) { const name = String(k).slice(0, 60); shapePresets[name] = cleanObjs(src[k]); n++; }
+    savePresets(); renderPresets(); msg(`Zaimportowano ${n} zestaw(ów) figur.`);
+  } catch (err) { msg("Import nieudany: " + err.message); }
+};
+renderPresets();
+
+// ---------------------------------------------------------------- sceny figur (8 pól, jak sceny wideo)
+const figEl = document.getElementById("figScenes");
+figEl.innerHTML = Array.from({ length: 8 }, (_, i) =>
+  `<div class="sc"><button class="scene" data-i="${i}"><b>${i + 1}</b><small>—</small></button><button class="learn" data-act="fig${i}" title="MIDI learn">●</button></div>`).join("");
+const figBtns = [...figEl.querySelectorAll(".scene")];
+let figScenes = Array(8).fill(null);
+try { JSON.parse(store.get("mxfbFigScenes") || "[]").slice(0, 8).forEach((x, i) => figScenes[i] = x ? cleanObjs(x) : null); } catch (e) {}
+function renderFig() {
+  figBtns.forEach((b, i) => { const f = figScenes[i]; b.classList.toggle("set", !!f); b.querySelector("small").textContent = f ? `${f.length} fig.` : "—"; });
+}
+function figHit(i, forceSave = false) {
+  if (forceSave || !figScenes[i]) {             // puste pole = zapis
+    figScenes[i] = genObjs.map(o => ({ ...o })); store.set("mxfbFigScenes", JSON.stringify(figScenes));
+    renderFig(); flash(figBtns[i]); msg(`Scena figur ${i + 1}: zapisano ${genObjs.length} figur.`); return;
+  }
+  genObjs = figScenes[i].map(o => ({ ...o })); renderObjs(); flash(figBtns[i]);
+  if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); }
+}
+figBtns.forEach((b, i) => {
+  b.onclick = e => figHit(i, e.shiftKey);
+  b.oncontextmenu = e => { e.preventDefault(); figScenes[i] = null; store.set("mxfbFigScenes", JSON.stringify(figScenes)); renderFig(); };
+});
+renderFig();
 const msgEl = document.getElementById("msg");
 function msg(t) { msgEl.textContent = t; }
 const video = document.createElement("video"); video.muted = true; video.playsInline = true;
@@ -863,8 +961,9 @@ function toggleFreeze() { freeze = !freeze; freezeBtn.classList.toggle("on", fre
 freezeBtn.onclick = toggleFreeze;
 function runAct(a) {
   if (a.startsWith("scene")) return sceneHit(+a.slice(5));
+  if (/^fig\d$/.test(a)) return figHit(+a.slice(3));
   ({ play: () => media.toggle(), clear: clearLoop, freeze: toggleFreeze, rec: toggleRec, arm: () => toggleArm(),
-     crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, gen: () => { randomGen(); renderObjs(); if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); } } })[a]?.();
+     crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, presNext: nextPreset, gen: () => { randomGen(); renderObjs(); if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); } } })[a]?.();
 }
 refreshActMarks();
 
@@ -969,6 +1068,7 @@ addEventListener("keydown", e => {
   if (k === "p") setPicking(!picking);
   if (k === "g") runAct("gen");
   if (k === "w") runAct("wipe");
+  if (k === "z") runAct("presNext");
   if (k === "escape" && picking) setPicking(false);
   if (k === "h") { const u = document.getElementById("ui"); u.style.display = u.style.display === "none" ? "" : "none"; }
 });
