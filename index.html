@@ -9,7 +9,23 @@
   :root { color-scheme: dark; }
   body { margin:0; background:#000; color:#ddd; font:12px/1.3 system-ui, sans-serif; display:flex; height:100vh; overflow:hidden; }
   #view { flex:1; position:relative; overflow:hidden; background:#000; }
-  canvas { position:absolute; display:block; }
+  canvas { position:absolute; display:block; z-index:2; }
+  #cover { position:absolute; inset:0; background:#000; z-index:1; }
+  #yt { display:none; isolation:isolate; background:#000; }
+  #yt.on { display:block; }
+  #view > #yt { position:absolute; left:0; top:0; width:min(100%, 960px); aspect-ratio:16/9; z-index:0; }
+  #ytBox > #yt { width:100%; aspect-ratio:16/9; margin:4px 0; }
+  #yt iframe { width:100%; height:100%; border:0; display:block; }
+  .scenes { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:4px; margin:4px 0; }
+  .sc { display:flex; align-items:center; }
+  .scene { flex:1; display:flex; flex-direction:column; align-items:center; padding:4px 2px; margin:0; min-width:0; }
+  .scene small { color:#888; font-size:10px; white-space:nowrap; }
+  .scene.set { border-color:#4c8; } .scene.hit { background:#4c8; color:#000; }
+  #arm.on, #freezeBtn.on { background:#f80; color:#000; }
+  #rec.on { background:#d22; color:#fff; }
+  #recLinks a { display:block; color:#8cf; margin:3px 0; word-break:break-all; }
+  #msg { color:#fc6; font-size:11px; margin-top:6px; min-height:1em; }
+  input[type=text] { background:#222; color:#ddd; border:1px solid #333; border-radius:3px; padding:3px 6px; font:inherit; }
   #ui { width:300px; overflow-y:auto; padding:10px 12px; background:#111; border-left:1px solid #222; }
   h1 { font-size:13px; margin:0 0 8px; }
   h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#888; margin:14px 0 4px; }
@@ -24,7 +40,7 @@
 </style>
 </head>
 <body>
-<div id="view"><canvas id="c" width="720" height="576"></canvas></div>
+<div id="view"><div id="yt"><div id="ytPlayer"></div></div><div id="cover"></div><canvas id="c" width="960" height="720"></canvas></div>
 <div id="ui">
   <h1>MX feedback — pętla PROGRAM OUT → SOURCE</h1>
   <div>
@@ -33,7 +49,8 @@
     <label style="display:inline-block;margin-top:4px">Plik wideo: <input type="file" id="file" accept="video/*" style="width:180px"></label>
   </div>
   <div>
-    <button id="reset">Wyczyść pętlę</button>
+    <button id="reset">Wyczyść pętlę</button><button class="learn" data-act="clear" title="MIDI learn">●</button>
+    <button id="freezeBtn">Freeze</button><button class="learn" data-act="freeze" title="MIDI learn">●</button>
     <button id="rand">Losuj</button>
     <button id="full">Pełny ekran</button>
   </div>
@@ -46,13 +63,26 @@
       <option value="fill">Proporcje: rozciągnij na cały ekran</option>
     </select>
   </div>
+  <div id="msg"></div>
+  <h2>Film (plik / YouTube)</h2>
+  <div><input type="text" id="ytUrl" placeholder="Link YouTube" style="width:190px"> <button id="ytLoad">Załaduj</button></div>
+  <div><button id="ytCap" disabled>Przechwyć YouTube…</button></div>
+  <div id="ytBox"></div>
+  <div><button id="play">⏯ Play / pauza</button><button class="learn" data-act="play" title="MIDI learn">●</button> <span id="tm">--:--</span></div>
+  <div id="filmSliders"></div>
+  <div><button id="arm" title="Następne kliknięcie sceny zapisze w niej aktualne miejsce i prędkość">✎ Zapisz do sceny</button><button class="learn" data-act="arm" title="MIDI learn">●</button></div>
+  <div class="scenes" id="scenes"></div>
+  <h2>Nagrywanie</h2>
+  <div><button id="rec">● Nagrywaj</button><button class="learn" data-act="rec" title="MIDI learn">●</button> <span id="recInfo"></span></div>
+  <div id="recLinks"></div>
   <div id="sliders"></div>
   <div>
     <button id="save">Zapisz preset</button><button id="load">Wczytaj</button>
   </div>
   <div class="note">
     Kropka przy suwaku = MIDI learn: kliknij, potem rusz gałką w kontrolerze.<br>
-    Skróty: <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
+    Sceny: puste pole = zapis, pełne = skok. Shift+klik albo „✎” = nadpisz, prawy klik = wyczyść. Pady MIDI: nuty 36–43 (C1–G1) to sceny 1–8, a kropką ● przy przycisku przypiszesz inną nutę lub CC.<br>
+    Skróty: <b>Spacja</b> play/pauza, <b>1–8</b> sceny (<b>Shift</b> = zapis), <b>N</b> nagrywanie, <b>C</b> CRT, <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
   </div>
   <div class="note" id="midi">MIDI: …</div>
 </div>
@@ -88,15 +118,26 @@ const P = [
   ["nega",   "Nega",                0, 1,   0,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["delay",  "Opóźnienie [klatki]", 1, 4,   1,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["strobe", "Strobe [co N klatek]",1, 25,  1,   1,    "Cyfrowy VIDEO1 (MX10)"],
+  ["crt",      "CRT wł/wył",        0, 1,   0,   1,    "Monitor CRT (tylko podgląd i nagranie)"],
+  ["crtBlur",  "Rozmycie PAL",      0, 1,   .45, .01,  "Monitor CRT (tylko podgląd i nagranie)"],
+  ["crtScan",  "Scanlines",         0, 1,   .55, .01,  "Monitor CRT (tylko podgląd i nagranie)"],
+  ["crtMask",  "Siatka maski",      0, 1,   .4,  .01,  "Monitor CRT (tylko podgląd i nagranie)"],
+  ["crtCurve", "Wypukłość",         0, 1,   .35, .01,  "Monitor CRT (tylko podgląd i nagranie)"],
+  ["crtGlow",  "Poświata",          0, 1,   .35, .01,  "Monitor CRT (tylko podgląd i nagranie)"],
+  ["crtVig",   "Winieta",           0, 1,   .45, .01,  "Monitor CRT (tylko podgląd i nagranie)"],
+  ["pos",    "Pozycja (skrecz)",    0, 1,   0,   .0001,"Film"],
+  ["speed",  "Prędkość",           -3, 2,   0,   .001, "Film"],   // log2: 0.125x .. 4x
 ];
 const V = {}; P.forEach(p => V[p[0]] = p[4]);
 let freeze = false;
 
 // ---------------------------------------------------------------- UI
 const sl = document.getElementById("sliders"), inputs = {};
+const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×" };
 let grp = "";
 for (const [k, lab, mn, mx, d, st, g, curve] of P) {
-  if (g !== grp) { grp = g; sl.insertAdjacentHTML("beforeend", `<h2>${g}</h2>`); }
+  const box = g === "Film" ? document.getElementById("filmSliders") : sl;
+  if (g !== grp && g !== "Film") { grp = g; sl.insertAdjacentHTML("beforeend", `<h2>${g}</h2>`); }
   const mid = (mn + mx) / 2, half = (mx - mn) / 2;
   const toVal = pos => curve ? mid + Math.sign(pos) * Math.abs(pos) ** curve * half : pos;
   const toPos = v => curve ? Math.sign(v - mid) * Math.min(1, Math.abs(v - mid) / half) ** (1 / curve) : v;
@@ -105,23 +146,39 @@ for (const [k, lab, mn, mx, d, st, g, curve] of P) {
   const row = document.createElement("div"); row.className = "row";
   row.innerHTML = `<label>${lab}</label><input type=range min=${imn} max=${imx} step=${ist} value=${toPos(d)} title="Dwuklik: wartość domyślna"><span></span><button class=learn title="MIDI learn">●</button>`;
   const inp = row.querySelector("input"), out = row.querySelector("span");
-  const upd = () => { V[k] = toVal(+inp.value); out.textContent = V[k].toFixed(dec); };
-  inp.oninput = upd; upd();
-  inp.ondblclick = () => { inp.value = toPos(d); upd(); };
+  const upd = () => { V[k] = toVal(+inp.value); out.textContent = FMT[k] ? FMT[k](V[k]) : V[k].toFixed(dec); };
+  inp.oninput = () => { upd(); HOOK[k]?.(); }; upd();
+  inp.ondblclick = () => { inp.value = toPos(d); upd(); HOOK[k]?.(); };
   row.querySelector(".learn").onclick = e => startLearn(k, e.target);
   inputs[k] = { inp, upd, toPos, imn, imx, st, btn: row.querySelector(".learn") };
-  sl.appendChild(row);
+  box.appendChild(row);
 }
-function setParam(k, v) { const s = inputs[k]; s.inp.value = s.toPos(v); s.upd(); }
-function setPos(k, pos) { const s = inputs[k]; if (s.st >= 1) pos = Math.round(pos); s.inp.value = pos; s.upd(); }
+function setParam(k, v) { const s = inputs[k]; s.inp.value = s.toPos(v); s.upd(); HOOK[k]?.(); }
+function setPos(k, pos) { const s = inputs[k]; if (s.st >= 1) pos = Math.round(pos); s.inp.value = pos; s.upd(); HOOK[k]?.(); }
 
 // ---------------------------------------------------------------- MIDI (Web MIDI)
 const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
 let learning = null; let ccMap = {}; try { ccMap = JSON.parse(store.get("mxfbMidi") || "{}"); } catch(e){}
+let actLearn = null, actMap = {}; try { actMap = JSON.parse(store.get("mxfbActs") || "{}"); } catch(e){}
+const ccLast = {};
 function startLearn(k, btn) {
   document.querySelectorAll(".learn.on").forEach(b => b.classList.remove("on"));
-  learning = learning === k ? null : k; if (learning) btn.classList.add("on");
+  actLearn = null; learning = learning === k ? null : k; if (learning) btn.classList.add("on");
 }
+function startActLearn(a, btn) {
+  document.querySelectorAll(".learn.on").forEach(b => b.classList.remove("on"));
+  learning = null; actLearn = actLearn === a ? null : a; if (actLearn) btn.classList.add("on");
+}
+function bindAct(id) {
+  for (const x in actMap) if (actMap[x] === actLearn) delete actMap[x];
+  actMap[id] = actLearn; store.set("mxfbActs", JSON.stringify(actMap));
+  actLearn = null; document.querySelectorAll(".learn.on").forEach(b => b.classList.remove("on")); refreshActMarks();
+}
+function refreshActMarks() {
+  const used = new Set(Object.values(actMap));
+  document.querySelectorAll(".learn[data-act]").forEach(b => b.classList.toggle("mapped", used.has(b.dataset.act)));
+}
+document.addEventListener("click", e => { const b = e.target.closest(".learn[data-act]"); if (b) startActLearn(b.dataset.act, b); });
 function refreshMidiMarks() {
   for (const k in inputs) inputs[k].btn.classList.toggle("mapped", Object.values(ccMap).includes(k));
 }
@@ -134,8 +191,19 @@ if (navigator.requestMIDIAccess) {
   }, () => document.getElementById("midi").textContent = "MIDI: brak dostępu");
 } else document.getElementById("midi").textContent = "MIDI: przeglądarka nie wspiera (użyj Chrome)";
 function onMidi(m) {
-  const [st, d1, d2] = m.data; if ((st & 0xF0) !== 0xB0) return;
-  const id = `${st & 15}:${d1}`;
+  const [st, d1, d2 = 0] = m.data, ty = st & 0xF0, ch = st & 15;
+  if (ty === 0x90 && d2 > 0) {                                     // nuta = przycisk (pad)
+    const nid = `n:${ch}:${d1}`;
+    if (actLearn) return bindAct(nid);
+    const a = actMap[nid] ?? (d1 >= 36 && d1 <= 43 ? "scene" + (d1 - 36) : null);
+    if (a) runAct(a);
+    return;
+  }
+  if (ty !== 0xB0) return;
+  const id = `${ch}:${d1}`;
+  if (actLearn) { ccLast[id] = d2; return bindAct("c:" + id); }
+  const ca = actMap["c:" + id];                                    // CC jako przycisk: zbocze >= 64
+  if (ca) { if (d2 >= 64 && (ccLast[id] ?? 0) < 64) runAct(ca); ccLast[id] = d2; return; }
   if (learning) { for (const x in ccMap) if (ccMap[x] === learning) delete ccMap[x];
     ccMap[id] = learning; store.set("mxfbMidi", JSON.stringify(ccMap));
     inputs[learning].btn.classList.remove("on"); learning = null; refreshMidiMarks(); }
@@ -162,6 +230,7 @@ uniform vec2 res;
 uniform float fb, mode, keyLo, keyHi, wipe, joyX, joyY;
 uniform float gain, lift, sat, hue, sharp, cdel, noise;
 uniform float dx, dy, zoom, rot, digi, paint, mosaic, nega, t, aspect;
+uniform vec2 liveScale;
 
 const mat3 toYUV = mat3(.299,-.14713,.615, .587,-.28886,-.51499, .114,.436,-.10001);
 const mat3 toRGB = mat3(1.,1.,1., 0.,-.39465,2.03211, 1.13983,-.58060,0.);
@@ -197,7 +266,8 @@ void main(){
   vec3 loop = clamp(toRGB * vec3(clamp(Y,0.,1.05), C), 0., 1.);
   if (q.x<0.||q.x>1.||q.y<0.||q.y>1.) loop = vec3(0);   // poza rastrem = czerń
 
-  vec3 live = texture(uLive, vec2(uv.x, 1.-uv.y)).rgb;
+  vec2 lq = (vec2(uv.x, 1.-uv.y) - .5) * liveScale + .5;           // dopasowanie proporcji wejścia
+  vec3 live = (lq.x<0.||lq.x>1.||lq.y<0.||lq.y>1.) ? vec3(0) : texture(uLive, lq).rgb;
   vec3 outc;
   if (mode < .5) outc = mix(live, loop, fb);                         // MIX
   else if (mode < 1.5) {                                              // luma key (superimpose)
@@ -213,8 +283,34 @@ void main(){
 }`;
 
 const FS_SHOW = `#version 300 es
-precision highp float; in vec2 uv; out vec4 o; uniform sampler2D tex;
-void main(){ o = texture(tex, uv); }`;
+precision highp float; in vec2 uv; out vec4 o;
+uniform sampler2D tex; uniform vec2 sc;
+uniform float crt, crtBlur, crtScan, crtMask, crtCurve, crtGlow, crtVig, crtLines;
+vec3 samp(vec2 q){ return texture(tex, (q - .5) * sc + .5).rgb; }
+// Monitor CRT: działa tylko na wyświetlanym obrazie, nie wraca do pętli feedbacku.
+void main(){
+  if (crt < .5) { o = vec4(samp(uv), 1.); return; }
+  vec2 cc = uv - .5;
+  vec2 q = .5 + cc * (1. + crtCurve * .35 * dot(cc, cc)) * (1. - crtCurve * .04);   // wypukły kineskop
+  vec2 e = smoothstep(0., .004, q) * smoothstep(0., .004, 1. - q);                 // zaokrąglone krawędzie
+  float edge = e.x * e.y;
+  float bw = (.4 + crtBlur * 2.6) / 720.;                                          // pasmo PAL ~ rozmycie poziome
+  vec3 c = samp(q) * .36 + (samp(q + vec2(bw, 0)) + samp(q - vec2(bw, 0))) * .22
+         + (samp(q + vec2(2.*bw, 0)) + samp(q - vec2(2.*bw, 0))) * .1;
+  vec3 g = (samp(q + vec2(.007, 0)) + samp(q - vec2(.007, 0)) + samp(q + vec2(0, .009)) + samp(q - vec2(0, .009))
+          + samp(q + vec2(.014, .012)) + samp(q - vec2(.014, .012))) / 6.;
+  c += g * g * crtGlow * .9;                                                       // poświata luminoforu
+  float lum = dot(c, vec3(.299, .587, .114));
+  float s = sin((mod(gl_FragCoord.y, crtLines) + .5) / crtLines * 3.14159);       // ~288 linii (półobraz PAL) na całych pikselach
+  float sl = pow(max(s, 0.), 1.2 + 2.5 * (1. - clamp(lum, 0., 1.)));              // jasna linia = szerszy promień
+  c *= mix(1., sl * 1.3, crtScan);
+  float m = mod(floor(gl_FragCoord.x), 3.);                                        // siatka RGB (aperture grille)
+  vec3 mk = vec3(1. - crtMask * .55);
+  if (m < .5) mk.r = 1. + crtMask * .2; else if (m < 1.5) mk.g = 1. + crtMask * .2; else mk.b = 1. + crtMask * .2;
+  c *= mk;
+  c *= 1. - crtVig * dot(cc, cc) * 1.8;
+  o = vec4(clamp(c, 0., 1.) * edge, 1.);
+}`;
 
 function prog(vs, fs) {
   const p = gl.createProgram();
@@ -250,7 +346,7 @@ for (let i = 0; i < RING; i++) {
 function clearLoop() { for (const f of fbos) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT); } }
 clearLoop();
 const liveTex = tex(W, H);
-const U = {}; for (const n of ["uLoop","uLive","res","t","aspect",...P.map(p => p[0])]) U[n] = gl.getUniformLocation(pLoop, n);
+const U = {}; for (const n of ["uLoop","uLive","res","t","aspect","liveScale",...P.map(p => p[0])]) U[n] = gl.getUniformLocation(pLoop, n);
 
 // ---------------------------------------------------------------- wejście na żywo
 const gen = document.createElement("canvas"); gen.width = W; gen.height = H;
@@ -265,37 +361,210 @@ function drawGen(t) {                     // proste źródło: ruchome kształty
   g2.fillRect(-140, -10, 280, 20); g2.restore();
   g2.restore();
 }
+const msgEl = document.getElementById("msg");
+function msg(t) { msgEl.textContent = t; }
 const video = document.createElement("video"); video.muted = true; video.playsInline = true;
-let camOn = false;
+let camOn = false, ytStream = null, fileURL = null, fileKey = null;
+const srcSel = document.getElementById("src");
+function addSrcOption(v, label) {
+  if (!srcSel.querySelector(`option[value="${v}"]`)) srcSel.insertAdjacentHTML("beforeend", `<option value="${v}">${label}</option>`);
+}
+function stopCam() {                        // zatrzymuje kamerę, ale nie przechwytywanie YouTube
+  const so = video.srcObject;
+  if (so && so !== ytStream) so.getTracks().forEach(t => t.stop());
+}
+function useStream(st) { stopCam(); video.removeAttribute("src"); video.srcObject = st; video.play().catch(() => {}); camOn = true; }
+function useFile() { stopCam(); video.srcObject = null; video.src = fileURL; video.loop = true; video.play().catch(() => {}); camOn = true; }
+
 document.getElementById("cam").onclick = async () => {
   try {
-    const s = await navigator.mediaDevices.getUserMedia({ video: { width: 720, height: 576 } });
-    video.srcObject = s; await video.play(); camOn = true;
+    const st = await navigator.mediaDevices.getUserMedia({ video: { width: 720, height: 576 } });
+    useStream(st); setMedia(null);
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
-    const sel = document.getElementById("src");
-    sel.querySelectorAll("option[data-dev]").forEach(o => o.remove());
-    devs.forEach(d => sel.insertAdjacentHTML("beforeend", `<option data-dev value="${d.deviceId}">Wejście: ${d.label || "kamera"}</option>`));
-    sel.value = devs.length ? devs[0].deviceId : "gen";
-  } catch (e) { document.getElementById("midi").textContent = "Kamera zablokowana (" + e.name + "). Na claude.ai użyj pliku wideo albo otwórz HTML lokalnie."; }
+    srcSel.querySelectorAll("option[data-dev]").forEach(o => o.remove());
+    devs.forEach(d => srcSel.insertAdjacentHTML("beforeend", `<option data-dev value="${d.deviceId}">Wejście: ${(d.label || "kamera").replace(/[<>&"]/g, "")}</option>`));
+    srcSel.value = devs.length ? devs[0].deviceId : "gen";
+  } catch (e) { msg("Kamera zablokowana (" + e.name + "). Na claude.ai użyj pliku wideo albo otwórz stronę z GitHuba."); }
 };
-document.getElementById("src").onchange = async e => {
-  const v = e.target.value;
-  if (v !== "gen" && v !== "black" && v !== "file") {
-    video.srcObject?.getTracks().forEach(t => t.stop());
-    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: v }, width: 720, height: 576 } });
-    await video.play(); camOn = true;
-  }
+srcSel.onchange = async () => {
+  const v = srcSel.value;
+  if (v === "gen" || v === "black") { setMedia(null); return; }
+  if (v === "file") { if (fileURL) { useFile(); setMedia("file"); } return; }
+  if (v === "yt") { if (ytStream) { useStream(ytStream); setMedia("yt"); } return; }
+  try {
+    useStream(await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: v }, width: 720, height: 576 } }));
+    setMedia(null);
+  } catch (e) { msg("Nie udało się otworzyć kamery: " + e.name); }
+};
+document.getElementById("file").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (fileURL) URL.revokeObjectURL(fileURL);
+  fileURL = URL.createObjectURL(f); fileKey = f.name + ":" + f.size;
+  useFile(); addSrcOption("file", "Wejście: plik wideo"); srcSel.value = "file"; setMedia("file");
+};
+
+// ---------------------------------------------------------------- film: transport, skrecz, prędkość
+let ytPlayer = null, ytId = null, ytApi = null;
+let pendingSeek = null, lastYtSeek = 0, lastScrub = 0, scrubbing = false;
+const media = {
+  kind: null,                               // "file" | "yt" | null
+  yt() { return this.kind === "yt" && ytPlayer && ytPlayer.getDuration; },
+  dur() { return this.kind === "file" ? (isFinite(video.duration) ? video.duration : 0) : this.yt() ? ytPlayer.getDuration() || 0 : 0; },
+  time() { return this.kind === "file" ? video.currentTime : this.yt() ? ytPlayer.getCurrentTime() || 0 : 0; },
+  playing() { return this.kind === "file" ? !video.paused : this.yt() ? ytPlayer.getPlayerState() === 1 : false; },
+  play() { if (this.kind === "file") video.play().catch(() => {}); else if (this.yt()) ytPlayer.playVideo(); },
+  pause() { if (this.kind === "file") video.pause(); else if (this.yt()) ytPlayer.pauseVideo(); },
+  toggle() { this.playing() ? this.pause() : this.play(); },
+  rate(r) {
+    if (this.kind === "file") video.playbackRate = r;
+    else if (this.yt()) {                   // YouTube zna tylko kilka prędkości (0.25–2)
+      const a = ytPlayer.getAvailablePlaybackRates() || [1];
+      ytPlayer.setPlaybackRate(a.reduce((b, x) => Math.abs(Math.log(x / r)) < Math.abs(Math.log(b / r)) ? x : b, 1));
+    }
+  },
+  seek(t) { const d = this.dur(); if (!d) return; pendingSeek = Math.max(0, Math.min(t, d - .05)); flushSeek(); },
+  key() { return this.kind === "file" ? "f:" + fileKey : this.kind === "yt" ? "y:" + ytId : null; },
+};
+function flushSeek() {
+  if (pendingSeek == null) return;
+  if (media.kind === "file") { if (video.seeking) return; video.currentTime = pendingSeek; pendingSeek = null; }
+  else if (media.yt()) {
+    const now = performance.now(); if (now - lastYtSeek < 150) return;   // YouTube nie lubi zbyt częstych skoków
+    ytPlayer.seekTo(pendingSeek, true); lastYtSeek = now; pendingSeek = null;
+  } else pendingSeek = null;
+}
+video.addEventListener("seeked", flushSeek);
+function fmtTime(s) { s = Math.max(0, s || 0); const m = Math.floor(s / 60); return m + ":" + (s % 60).toFixed(1).padStart(4, "0"); }
+FMT.pos = v => fmtTime(v * media.dur());
+HOOK.pos = () => { lastScrub = performance.now(); media.seek(V.pos * media.dur()); };
+HOOK.speed = () => media.rate(2 ** V.speed);
+inputs.pos.inp.addEventListener("pointerdown", () => scrubbing = true);
+addEventListener("pointerup", () => { if (scrubbing) { scrubbing = false; lastScrub = performance.now(); } });
+function setMedia(kind) {
+  media.kind = kind; pendingSeek = null;
+  if (kind) media.rate(2 ** V.speed);
+  loadScenes();
+}
+const tmEl = document.getElementById("tm");
+function mediaTick() {
+  flushSeek();
+  const d = media.dur();
+  if (!media.kind || !d) { tmEl.textContent = "--:--"; return; }
+  const t = media.time();
+  tmEl.textContent = `${fmtTime(t)} / ${fmtTime(d)}${media.playing() ? "" : " ⏸"}`;
+  if (!scrubbing && performance.now() - lastScrub > 400) { inputs.pos.inp.value = t / d; inputs.pos.upd(); }
+}
+document.getElementById("play").onclick = () => media.toggle();
+
+// ---------------------------------------------------------------- sceny (start + prędkość)
+const scenesEl = document.getElementById("scenes");
+scenesEl.innerHTML = Array.from({ length: 8 }, (_, i) =>
+  `<div class="sc"><button class="scene" data-i="${i}"><b>${i + 1}</b><small>—</small></button><button class="learn" data-act="scene${i}" title="MIDI learn">●</button></div>`).join("");
+const sceneBtns = [...scenesEl.querySelectorAll(".scene")];
+let scenes = Array(8).fill(null), armed = false;
+function loadScenes() {
+  scenes = Array(8).fill(null);
+  const k = media.key();
+  if (k) { try { JSON.parse(store.get("mxfbScenes:" + k) || "[]").slice(0, 8).forEach((x, i) => scenes[i] = x); } catch (e) {} }
+  renderScenes();
+}
+function saveScenes() { const k = media.key(); if (k) store.set("mxfbScenes:" + k, JSON.stringify(scenes)); }
+function renderScenes() {
+  sceneBtns.forEach((b, i) => {
+    const s = scenes[i]; b.classList.toggle("set", !!s);
+    b.querySelector("small").textContent = s ? `${fmtTime(s.t)} ${s.s.toFixed(2)}×` : "—";
+  });
+}
+function flash(b) { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 150); }
+function toggleArm(on = !armed) { armed = on; document.getElementById("arm").classList.toggle("on", armed); }
+function sceneSave(i) {
+  scenes[i] = { t: media.time(), s: 2 ** V.speed }; saveScenes(); renderScenes(); toggleArm(false); flash(sceneBtns[i]);
+  msg(`Scena ${i + 1}: ${fmtTime(scenes[i].t)}, ${scenes[i].s.toFixed(2)}×`);
+}
+function sceneHit(i, forceSave = false) {
+  if (!media.kind) { msg("Najpierw wczytaj plik wideo albo YouTube."); return; }
+  const s = scenes[i];
+  if (forceSave || armed || !s) return sceneSave(i);       // puste pole = zapis, jak w samplerze
+  lastYtSeek = 0; lastScrub = performance.now();
+  media.seek(s.t); setParam("speed", Math.log2(s.s)); media.play(); flash(sceneBtns[i]);
+}
+sceneBtns.forEach((b, i) => {
+  b.onclick = e => sceneHit(i, e.shiftKey);
+  b.oncontextmenu = e => { e.preventDefault(); scenes[i] = null; saveScenes(); renderScenes(); };
+});
+document.getElementById("arm").onclick = () => toggleArm();
+
+// ---------------------------------------------------------------- YouTube: odtwarzacz + przechwycenie własnej karty
+// Przeglądarka nie pozwala czytać pikseli z YouTube, więc obraz bierzemy przez udostępnienie tej karty
+// i wycinamy z niego sam odtwarzacz (Element Capture, a gdy go brak: Region Capture).
+const ytWrap = document.getElementById("yt"), viewEl = document.getElementById("view");
+const ytBehind = "RestrictionTarget" in window;     // odtwarzacz może być schowany pod obrazem
+if (!ytBehind) document.getElementById("ytBox").appendChild(ytWrap);   // inaczej musi być widoczny w panelu
+function ytParse(u) {
+  const m = u.match(/(?:[?&]v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/) || u.match(/^([\w-]{11})$/);
+  return m ? m[1] : null;
+}
+function loadYtApi() {
+  return ytApi ||= new Promise((res, rej) => {
+    if (window.YT && YT.Player) return res();
+    window.onYouTubeIframeAPIReady = () => res();
+    const sc = document.createElement("script"); sc.src = "https://www.youtube.com/iframe_api";
+    sc.onerror = () => { ytApi = null; rej(new Error("Nie udało się wczytać odtwarzacza YouTube (na claude.ai jest zablokowany, użyj strony z GitHuba).")); };
+    document.head.appendChild(sc);
+  });
+}
+document.getElementById("ytLoad").onclick = async () => {
+  const id = ytParse(document.getElementById("ytUrl").value.trim());
+  if (!id) { msg("To nie wygląda na link do YouTube."); return; }
+  if (location.protocol === "file:") msg("Uwaga: YouTube działa tylko ze strony https (np. GitHub Pages), nie z pliku otwartego dwuklikiem.");
+  try { await loadYtApi(); } catch (e) { msg(e.message); return; }
+  ytWrap.classList.add("on"); ytId = id;
+  const onErr = e => msg(`YouTube: błąd ${e.data}${e.data === 101 || e.data === 150 ? " (ten film nie pozwala na osadzanie)" : ""}.`);
+  if (ytPlayer) ytPlayer.loadVideoById(id);
+  else ytPlayer = new YT.Player("ytPlayer", {
+    videoId: id,
+    playerVars: { playsinline: 1, rel: 0, mute: 1, autoplay: 1, controls: 1, origin: location.origin },
+    events: { onReady: e => { e.target.mute(); e.target.playVideo(); if (media.kind === "yt") setMedia("yt"); }, onError: onErr },
+  });
+  document.getElementById("ytCap").disabled = false;
+  if (ytStream) { srcSel.value = "yt"; useStream(ytStream); setMedia("yt"); msg("Załadowano nowy film."); }
+  else msg("Film załadowany. Kliknij „Przechwyć YouTube…” i w oknie Chrome wybierz TĘ kartę.");
+};
+document.getElementById("ytCap").onclick = async () => {
+  if (!navigator.mediaDevices?.getDisplayMedia) { msg("Ta przeglądarka nie umie przechwytywać karty (użyj Chrome na komputerze)."); return; }
+  try {
+    const st = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: { ideal: 60 } }, audio: false, preferCurrentTab: true, selfBrowserSurface: "include",
+    });
+    const [tr] = st.getVideoTracks(); let how = "cała udostępniona karta lub ekran (nie udało się wyciąć odtwarzacza)";
+    try {
+      if (ytBehind && tr.restrictTo) { await tr.restrictTo(await RestrictionTarget.fromElement(ytWrap)); how = "sam odtwarzacz"; }
+      else if (window.CropTarget && tr.cropTo) { await tr.cropTo(await CropTarget.fromElement(ytWrap)); how = "wycięty odtwarzacz z panelu (nie zasłaniaj go)"; }
+    } catch (e) {}
+    tr.onended = () => { ytStream = null; msg("Przechwytywanie YouTube zakończone."); if (srcSel.value === "yt") { srcSel.value = "gen"; setMedia(null); } };
+    ytStream = st; useStream(st); addSrcOption("yt", "Wejście: YouTube"); srcSel.value = "yt"; setMedia("yt");
+    msg("YouTube na wejściu: " + how + ".");
+  } catch (e) { msg("Przechwytywanie przerwane: " + e.name); }
 };
 
 // ---------------------------------------------------------------- pętla klatek
-let frame = 0, head = 0, t0 = performance.now(), dispAspect = 4/3;
+let frame = 0, head = 0, t0 = performance.now(), dispAspect = 4/3, outCrop = 1;
+const CRT_KEYS = ["crt", "crtBlur", "crtScan", "crtMask", "crtCurve", "crtGlow", "crtVig"];
+const US = {}; for (const n of ["sc", "crtLines", ...CRT_KEYS]) US[n] = gl.getUniformLocation(pShow, n);
+function liveScale() {                       // wejście wypełnia kadr (nadmiar ucinany), bez rozciągania
+  const src = srcSel.value;
+  if (src === "gen" || src === "black" || !video.videoWidth) return [1, 1];
+  const a = video.videoWidth / video.videoHeight, d = dispAspect;
+  return a > d ? [d / a, 1] : [1, a / d];
+}
 function step() {
   const t = (performance.now() - t0) / 1000;
-  const src = document.getElementById("src").value;
+  const src = srcSel.value;
   gl.bindTexture(gl.TEXTURE_2D, liveTex);
   if (src === "gen") { drawGen(t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); }
   else if (src === "black") { g2.fillStyle = "#000"; g2.fillRect(0,0,W,H); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); }
   else if (camOn && video.readyState >= 2) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, video);
+  mediaTick();
 
   frame++;
   if (!freeze && frame % Math.max(1, V.strobe) === 0) {
@@ -306,63 +575,124 @@ function step() {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ring[readIdx]); gl.uniform1i(U.uLoop, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, liveTex); gl.uniform1i(U.uLive, 1);
     gl.uniform2f(U.res, W, H); gl.uniform1f(U.t, t); gl.uniform1f(U.aspect, dispAspect);
-    for (const p of P) gl.uniform1f(U[p[0]], V[p[0]]);
+    gl.uniform2f(U.liveScale, ...liveScale());
+    for (const p of P) if (U[p[0]]) gl.uniform1f(U[p[0]], V[p[0]]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[writeIdx]); gl.viewport(0, 0, W, H);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     head = writeIdx;
   }
   gl.useProgram(pShow);
+  gl.uniform2f(US.sc, 1, outCrop);
+  for (const k of CRT_KEYS) gl.uniform1f(US[k], V[k]);
+  gl.uniform1f(US.crtLines, Math.max(2, Math.round(cv.height / 288)));          // wysokość linii w pikselach
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ring[head]);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   requestAnimationFrame(step);
 }
-requestAnimationFrame(step);
 
-// ---------------------------------------------------------------- przyciski
-document.getElementById("reset").onclick = clearLoop;
-const goFull = () => { try { document.getElementById("view").requestFullscreen()?.catch(() => {}); } catch(e){} };
-document.getElementById("full").onclick = goFull;
-// ---- proporcje wyświetlania: obraz liczony jest zawsze w 720x576 (PAL), zmienia się tylko jego wyświetlanie
-const arSel = document.getElementById("ar"), viewEl = document.getElementById("view");
+// ---------------------------------------------------------------- proporcje wyjścia
+// Obraz liczony jest zawsze w 720x576 (PAL). Wyjście (ekran i nagranie) ma rozdzielczość obrazu na ekranie,
+// żeby siatka CRT trafiała w prawdziwe piksele monitora.
+const arSel = document.getElementById("ar");
 arSel.value = store.get("mxfbAR") || "4:3";
 function layout() {
   const vw = viewEl.clientWidth, vh = viewEl.clientHeight; if (!vw || !vh) return;
   const m = arSel.value;
-  const r = { "4:3": 4/3, "16:9": 16/9, "crop": 4/3, "5:4": 5/4, "fill": vw/vh }[m] || 4/3;
-  dispAspect = r;
-  const w = m === "crop" ? Math.max(vw, vh*r) : Math.min(vw, vh*r), h = w / r;
+  dispAspect = { "4:3": 4/3, "16:9": 16/9, "crop": 4/3, "5:4": 5/4, "fill": vw/vh }[m] || 4/3;
+  outCrop = m === "crop" ? .75 : 1;                 // 4:3 przycięte do 16:9 = środkowe 75% wysokości
+  const r = rec ? cv.width / cv.height : (m === "crop" ? 16/9 : dispAspect);
+  const w = Math.min(vw, vh * r), h = w / r;
+  if (!rec) {                                       // w trakcie nagrywania rozmiar wyjścia się nie zmienia
+    const k = Math.min(devicePixelRatio || 1, 2160 / h);
+    const ow = Math.round(w * k / 2) * 2, oh = Math.round(h * k / 2) * 2;
+    if (cv.width !== ow || cv.height !== oh) { cv.width = ow; cv.height = oh; }
+  }
   Object.assign(cv.style, { width: w + "px", height: h + "px", left: (vw - w)/2 + "px", top: (vh - h)/2 + "px" });
 }
 arSel.onchange = () => { store.set("mxfbAR", arSel.value); layout(); };
-const viewRO = new ResizeObserver(layout); viewRO.observe(viewEl);
-addEventListener("fullscreenchange", layout); layout();
-document.getElementById("file").onchange = e => {
-  const f = e.target.files[0]; if (!f) return;
-  video.srcObject?.getTracks().forEach(t => t.stop()); video.srcObject = null;
-  video.src = URL.createObjectURL(f); video.loop = true; video.play(); camOn = true;
-  const sel = document.getElementById("src");
-  if (!sel.querySelector("option[value=file]")) sel.insertAdjacentHTML("beforeend", "<option value=file>Wejście: plik wideo</option>");
-  sel.value = "file";
-};
+
+// ---------------------------------------------------------------- nagrywanie wyjścia do pliku
+let rec = null, recChunks = [], recT0 = 0, recTimer = 0;
+const recBtn = document.getElementById("rec"), recInfo = document.getElementById("recInfo");
+function stamp() {
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+function toggleRec() {
+  if (rec) { rec.stop(); return; }
+  if (!window.MediaRecorder || !cv.captureStream) { msg("Ta przeglądarka nie umie nagrywać."); return; }
+  const mime = ["video/mp4;codecs=avc1.640028", "video/mp4;codecs=avc1", "video/mp4",
+                "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(m => MediaRecorder.isTypeSupported(m));
+  if (!mime) { msg("Brak obsługiwanego formatu nagrywania."); return; }
+  try { rec = new MediaRecorder(cv.captureStream(60), { mimeType: mime, videoBitsPerSecond: 20e6 }); }
+  catch (e) { rec = null; msg("Nie udało się zacząć nagrywania: " + e.name); return; }
+  recChunks = [];
+  rec.ondataavailable = e => { if (e.data.size) recChunks.push(e.data); };
+  rec.onstop = () => {
+    clearInterval(recTimer);
+    const blob = new Blob(recChunks, { type: mime.split(";")[0] });
+    const name = `mx-feedback-${stamp()}.${mime.includes("mp4") ? "mp4" : "webm"}`;
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    a.textContent = `⬇ ${name} (${(blob.size / 1e6).toFixed(1)} MB)`;
+    document.getElementById("recLinks").prepend(a);
+    try { a.click(); } catch (e) {}
+    rec = null; recBtn.classList.remove("on"); recBtn.textContent = "● Nagrywaj"; recInfo.textContent = "";
+    arSel.disabled = false; layout();
+    msg("Nagranie gotowe. Jeśli nie pobrało się samo, kliknij link pod przyciskiem.");
+  };
+  rec.start(1000); recT0 = performance.now(); arSel.disabled = true;
+  recBtn.classList.add("on"); recBtn.textContent = "■ Stop";
+  recTimer = setInterval(() => { recInfo.textContent = fmtTime((performance.now() - recT0) / 1000) + " · " + cv.width + "×" + cv.height; }, 250);
+}
+recBtn.onclick = toggleRec;
+
+// ---------------------------------------------------------------- przyciski i akcje
+const freezeBtn = document.getElementById("freezeBtn");
+function toggleFreeze() { freeze = !freeze; freezeBtn.classList.toggle("on", freeze); }
+freezeBtn.onclick = toggleFreeze;
+function runAct(a) {
+  if (a.startsWith("scene")) return sceneHit(+a.slice(5));
+  ({ play: () => media.toggle(), clear: clearLoop, freeze: toggleFreeze, rec: toggleRec, arm: () => toggleArm(),
+     crt: () => setParam("crt", V.crt ? 0 : 1) })[a]?.();
+}
+refreshActMarks();
+document.getElementById("reset").onclick = clearLoop;
+const goFull = () => { try { viewEl.requestFullscreen()?.catch(() => {}); } catch(e){} };
+document.getElementById("full").onclick = goFull;
 document.getElementById("rand").onclick = () => {
   for (const k of ["gain","sat","hue","sharp","cdel","dx","dy","zoom"]) {
     const s = inputs[k]; const mid = (s.imn + s.imx) / 2, span = (s.imx - s.imn) / 2;
     setPos(k, mid + span * (Math.random()*2 - 1) * .5);
   }
 };
+const FILM_KEYS = ["pos", "speed"];
 document.getElementById("save").onclick = () => store.set("mxfbPreset", JSON.stringify(V));
-document.getElementById("load").onclick = () => { let s = {}; try { s = JSON.parse(store.get("mxfbPreset") || "{}"); } catch(e){} for (const k in s) if (inputs[k]) setParam(k, s[k]); };
+document.getElementById("load").onclick = () => {
+  let s = {}; try { s = JSON.parse(store.get("mxfbPreset") || "{}"); } catch(e){}
+  for (const k in s) if (inputs[k] && !FILM_KEYS.includes(k)) setParam(k, s[k]);
+};
 addEventListener("keydown", e => {
-  if (e.target.tagName === "INPUT" && e.target.type !== "range") return;
-  if (e.key === "f") goFull();
-  if (e.key === "a") { arSel.selectedIndex = (arSel.selectedIndex + 1) % arSel.options.length; arSel.onchange(); }
-  if (e.key === "r") clearLoop();
-  if (e.key === "s") freeze = !freeze;
-  if (e.key === "h") { const u = document.getElementById("ui"); u.style.display = u.style.display === "none" ? "" : "none"; }
+  const tg = e.target;
+  if ((tg.tagName === "INPUT" && tg.type !== "range") || tg.tagName === "SELECT") return;
+  if (e.code === "Space") { e.preventDefault(); media.toggle(); return; }
+  const dg = /^Digit([1-8])$/.exec(e.code);
+  if (dg) { sceneHit(+dg[1] - 1, e.shiftKey); return; }
+  const k = e.key.toLowerCase();
+  if (k === "f") goFull();
+  if (k === "a" && !arSel.disabled) { arSel.selectedIndex = (arSel.selectedIndex + 1) % arSel.options.length; arSel.onchange(); }
+  if (k === "r") clearLoop();
+  if (k === "s") toggleFreeze();
+  if (k === "n") toggleRec();
+  if (k === "c") runAct("crt");
+  if (k === "h") { const u = document.getElementById("ui"); u.style.display = u.style.display === "none" ? "" : "none"; }
 });
+const viewRO = new ResizeObserver(layout); viewRO.observe(viewEl);
+addEventListener("fullscreenchange", layout);
+layout(); renderScenes();
+requestAnimationFrame(step);
 // hak do testów automatycznych
-window.mxfb = { V, setParam, clearLoop };
+window.mxfb = { V, setParam, clearLoop, media, sceneHit, toggleRec, scenes: () => scenes };
 </script>
 </body>
 </html>

@@ -25,7 +25,56 @@ Koło środka zmiany są bardzo drobne, a duże wartości są dopiero na końcac
 ekranu (50–60 razy na sekundę), więc nawet skala 1.002 szybko narasta. Dwuklik na suwaku przywraca
 wartość domyślną. MIDI CC rusza suwakiem, więc ma tę samą krzywą.
 
-**Wejście:** wbudowany generator, kamera albo grabber (przycisk „Kamera / grabber…”) albo plik wideo.
+**Wejście:** wbudowany generator, kamera albo grabber (przycisk „Kamera / grabber…”), plik wideo albo YouTube.
+Obraz z wejścia wypełnia kadr bez rozciągania (nadmiar jest ucinany).
+
+### Film: skrecz, prędkość, sceny
+
+Dla pliku wideo i YouTube:
+
+- **Pozycja (skrecz):** suwak, który podąża za filmem. Ruszony ręką albo z MIDI CC przewija film.
+  Z pliku przewijanie jest płynne. YouTube przy każdym skoku dociąga dane, więc skrecz jest szarpany.
+- **Prędkość:** od 0.125× do 4× (YouTube: 0.25×–2×). Środek suwaka to 1×.
+- **8 scen:** każda pamięta miejsce startu i prędkość.
+  - Kliknięcie pustej sceny zapisuje aktualne miejsce. Kliknięcie pełnej skacze do niej i odtwarza.
+  - Nadpisanie: Shift+klik albo przycisk „✎ Zapisz do sceny”, potem scena. Prawy klik czyści scenę.
+  - Pady MIDI: nuty 36–43 (C1–G1) to od razu sceny 1–8. Kropką ● przy scenie przypiszesz inną nutę albo CC.
+  - Sceny zapisują się w przeglądarce osobno dla każdego pliku i filmu z YouTube.
+- Kropką ● możesz też przypisać nutę lub CC do: play/pauza, wyczyść pętlę, freeze, zapis sceny, nagrywanie.
+
+![CRT i sceny](docs/crt_i_sceny.jpg)
+
+### YouTube
+
+Przeglądarka nie pozwala stronie czytać pikseli z odtwarzacza YouTube, więc obraz idzie przez
+przechwycenie tej karty:
+
+1. Wklej link i kliknij **Załaduj**.
+2. Kliknij **Przechwyć YouTube…** i w oknie Chrome wybierz **tę kartę**.
+3. Strona wycina z karty sam odtwarzacz i wpuszcza go do pętli.
+
+Działa tylko w Chrome na komputerze i tylko ze strony https (GitHub Pages), nie z pliku otwartego
+dwuklikiem ani z claude.ai. Niektóre filmy mają wyłączone osadzanie i nie zagrają. Przechwytywanie
+dodaje 1–3 klatki opóźnienia.
+
+Do grania na żywo lepiej pobrać film i wczytać go jako plik. Wtedy skrecz i sceny działają natychmiast:
+
+```bash
+yt-dlp -f "bv*[height<=720]" -o "film.%(ext)s" "LINK"
+```
+
+### Nagrywanie
+
+**● Nagrywaj** (albo klawisz `N`) zapisuje wyjście do pliku: MP4 (H.264) w Chrome, WebM w innych
+przeglądarkach. Nagrywa to, co widać, w rozdzielczości obrazu na ekranie, razem z efektem CRT, bez dźwięku.
+Po zatrzymaniu plik pobiera się sam, a link zostaje też pod przyciskiem. W trakcie nagrywania nie da się
+zmienić proporcji.
+
+### Monitor CRT
+
+Emulacja kineskopu: rozmycie jak w PAL, scanlines (około 288 linii, jak półobraz PAL), siatka RGB maski,
+wypukłość ekranu, poświata luminoforu i winieta. Włączasz suwakiem „CRT wł/wył” albo klawiszem `C`.
+CRT działa tylko na tym, co widzisz i nagrywasz. Nie wraca do pętli feedbacku.
 
 **MIDI CC:** kliknij kropkę ● przy suwaku, a potem rusz gałką w kontrolerze. Kropka zmieni kolor
 na zielony. Przypisania zapamiętują się w przeglądarce. Web MIDI działa w Chrome i Edge, ale nie w Safari.
@@ -35,9 +84,10 @@ na zielony. Przypisania zapamiętują się w przeglądarce. Web MIDI działa w C
 Obraz liczony jest zawsze w 720×576 (PAL), zmienia się tylko sposób wyświetlania.
 Na zewnętrznym monitorze: przeciągnij okno na monitor, ustaw proporcje, potem `F`.
 
-**Skróty:** `F` pełny ekran, `A` proporcje, `R` wyczyść pętlę, `S` freeze, `H` ukryj panel.
+**Skróty:** `Spacja` play/pauza, `1`–`8` sceny (`Shift` = zapis), `N` nagrywanie, `C` CRT, `F` pełny ekran,
+`A` proporcje, `R` wyczyść pętlę, `S` freeze, `H` ukryj panel.
 
-Działa też jako plik otwarty lokalnie (dwuklik na `index.html`), bez serwera.
+Działa też jako plik otwarty lokalnie (dwuklik na `index.html`), bez serwera. Wyjątek: YouTube.
 
 > Model nie jest jeszcze skalibrowany do konkretnego egzemplarza miksera. Parametry pętli
 > (przesunięcie w pikselach i obrót koloru na obieg) można zmierzyć narzędziem z punktu 2.
