@@ -197,6 +197,12 @@ Działa jak kamera ustawiona krzywo do monitora w pętli: każde okrążenie dok
 ucieka w głąb jak tunel. Wartości są w stopniach na klatkę, suwak jest bardzo dokładny przy zerze
 (dwuklik = 0). Mała ogniskowa to szeroki kąt i mocna perspektywa, duża to prawie płasko.
 
+### Zakładka Glitch
+
+Wszystkie zakłócenia są w osobnej zakładce **Glitch** (w Control layout też jako osobna sekcja), z przyciskiem
+**⟲ Reset glitchy**. Grupy: Circuit bending (enhancer), Sygnał CVBS, Oscylator, Wejście bez synchro,
+Bufor cyfrowy i synchro.
+
 ### Circuit bending (enhancer)
 
 Grupa naśladuje zbendowane enhancery kompozytowe (Vivanco, Archer, Hama, Vidicraft Detailer).
@@ -212,7 +218,37 @@ Zjawiska zależą od jasności obrazu i działają linia po linii, w pętli feed
 - **Zawijanie jasności**: jasność przechodzi w pasy konturowe (wavefolding). Czerń zostaje czarna.
 - **Jasność → tęcza**: jasność steruje fazą koloru, więc wypełnienia i przejścia dostają tęczowe pasy.
 
-### Zakłócenia (glitch): bufor i synchronizacja
+### Sygnał CVBS (bending)
+
+- **Clipping (przester)**: wzmocnienie ponad zakres, przepalone światła, przesterowany kolor.
+- **Odcięcie niskich (HPF)**: duże jednolite plamy gasną, zostają zmiany jasności i kontury.
+- **Cross-color (luma→kolor)**: drobne detale jasności dekoder bierze za kolor, więc pojawia się tęczowa mora
+  (także na czarno-białym obrazie; mocniej z peakingiem).
+- **Błąd burstu (kolor)**: pływa odcień, pulsuje nasycenie, kolor co jakiś czas gaśnie.
+- **Hanover bars (PAL)**: błąd fazy różny w liniach parzystych i nieparzystych.
+- **Echo linii** i **opóźnienie [linie]**: sprzężenie przez linię opóźniającą, kopia obrazu przesunięta o N linii
+  (ujemna wartość odwraca kopię).
+- **Ghosting (odbicie)** i **odstęp [px]**: odbicie od niedopasowanej impedancji, kopia przesunięta w prawo
+  (ujemna wartość = negatywowe odbicie).
+- **Magistrala danych** i **Bit magistrali**: bit D0–D7 każdego kanału jest odwrócony, wymuszony na 0 albo na 1
+  (posteryzacja, fałszywe kolory, odwrócone fragmenty skali tonalnej).
+
+### Oscylator (wstrzyknięcie sygnału)
+
+Generator dodany do toru wideo, jak generator funkcyjny wpięty w enhancer. Faza liczona jest od czasu
+piksela w rastrze PAL (64 µs na linię), więc częstotliwość zamienia się w geometrię:
+0,1–10 Hz pulsowanie, ok. 50 Hz wolne poziome pasy (przydźwięk), setki Hz wiele pasów, ok. 15,6 kHz
+pasy pionowe i ukośne (dudnienie z częstotliwością linii), setki kHz drobne prążki, MHz-y gęsta struktura.
+**Kształt**: sinus, kwadrat, piła, szum S&H. **Dokąd**: jasność, kolor (faza chromy) albo synchro H (linie falują).
+Częstotliwość jest w skali logarytmicznej 0,1 Hz – 5 MHz i daje się modulować LFO.
+
+### Wejście bez synchro
+
+Wejście (klip, grabber, figury) zachowuje się jak źródło niezsynchronizowane z mikserem:
+**Przewijanie V wejścia** (obraz jedzie w pionie z czarną belką wygaszania), **Ukos H wejścia** (rozjechanie na ukos)
+i **Dirty mix**: pętla i wejście są zsumowane zamiast miksowane, a ich podnośne koloru dudnią w poziomych pasach.
+
+### Bufor cyfrowy i synchro
 
 - **Bufor: mieszanie adresów**: w pasach linii bity adresu pamięci są zamienione albo przesunięte,
   więc obraz rozpada się na przetasowane bloki (jak zbendowany bufor AVE3 albo MX-1).

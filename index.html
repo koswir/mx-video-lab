@@ -105,7 +105,8 @@
   body.ctl button, body.ctl select { padding:1px 4px; font-size:11px; }
   body.ctl .obj { padding:3px 5px; margin:3px 0; } body.ctl .obj .row { grid-template-columns:70px 1fr 30px; }
   body.ctl .obj-h { margin-bottom:2px; } body.ctl .li { padding:1px 5px; margin:1px 0; }
-  body.ctl #tabClips::before, body.ctl #tabCrt::before, body.ctl #tabShapes::before, body.ctl #tabMod::before { margin:6px 0 1px; }
+  body.ctl #tabClips::before, body.ctl #tabCrt::before, body.ctl #tabShapes::before, body.ctl #tabMod::before, body.ctl #tabGlitch::before { margin:6px 0 1px; }
+  body.ctl #tabGlitch::before { display:block; font-size:12px; font-weight:bold; color:#4c8; content:"GLITCH"; }
   body.ctl #tabMod::before { display:block; font-size:12px; font-weight:bold; color:#4c8; content:"MODULACJA"; }
   body.ctl .thumb { margin:2px 0; }
 </style>
@@ -115,7 +116,7 @@
 <div id="view"><div id="yt"><div id="ytPlayer"></div></div><div id="cover"></div><canvas id="c" width="960" height="720"></canvas></div>
 <div id="ui">
   <h1>MX feedback — pętla PROGRAM OUT → SOURCE</h1>
-  <div class="tabs"><button data-tab="tabMain" class="on">Mikser</button><button data-tab="tabClips">Klipy</button><button data-tab="tabShapes">Figury</button><button data-tab="tabMod">Mod</button><button data-tab="tabCrt">CRT</button></div>
+  <div class="tabs"><button data-tab="tabMain" class="on">Mikser</button><button data-tab="tabGlitch">Glitch</button><button data-tab="tabClips">Klipy</button><button data-tab="tabShapes">Figury</button><button data-tab="tabMod">Mod</button><button data-tab="tabCrt">CRT</button></div>
   <div id="msg"></div>
   <div id="tabMain">
   <div>
@@ -214,6 +215,11 @@
   <div class="scenes" id="maskScenes"></div>
   <div class="note" style="margin-top:0">Scena maski pamięta plik maski, a dla wideo także moment i prędkość.</div>
   </div>
+  <div id="tabGlitch" hidden>
+    <div class="note" style="margin-top:0">Zjawiska zbendowanych urządzeń wideo, w pętli się nawarstwiają. Zacznij od małych wartości. Dwuklik na suwaku = domyślna.</div>
+    <div><button id="glitchReset" title="Wszystkie glitche do wartości domyślnych">⟲ Reset glitchy</button></div>
+    <div id="glitchSliders"></div>
+  </div>
   <div id="tabMod" hidden>
     <div class="note" style="margin-top:0">Źródła modulacji ruszają parametrami bez przesuwania suwaków (zmodulowane mają niebieską etykietę). Amount 1 = cały zakres suwaka. Audio: pasmo, próg (sygnał poniżej nie moduluje), zakres dB ponad progiem = pełna modulacja, attack/release = wygładzanie.</div>
     <div><button id="modAddLfo">+ LFO</button><button id="modAddAud">+ Audio</button>
@@ -304,15 +310,33 @@ const P = [
   ["bStreak","Smugi w prawo",       0, 1,   0,   .001, "Circuit bending (enhancer)"],
   ["bFold",  "Zawijanie jasności",  0, 1,   0,   .001, "Circuit bending (enhancer)"],
   ["bRainbow","Jasność → tęcza",    0, 1,   0,   .001, "Circuit bending (enhancer)"],
-  ["glAddr", "Bufor: mieszanie adresów",0,1, 0,  .001, "Zakłócenia (glitch)"],
-  ["glFreeze","Bufor: zamrożone bloki",0, 1, 0,  .001, "Zakłócenia (glitch)"],
-  ["glSync", "Utrata synchr. H",    0, 1,   0,   .001, "Zakłócenia (glitch)"],
-  ["glJit",  "Drżenie linii",       0, 1,   0,   .001, "Zakłócenia (glitch)"],
-  ["glRoll", "Skok / roll V",       0, 1,   0,   .001, "Zakłócenia (glitch)"],
-  ["glSmear","Rozciąganie (S&H)",   0, 1,   0,   .001, "Zakłócenia (glitch)"],
-  ["glChroma","Pasy koloru",        0, 1,   0,   .001, "Zakłócenia (glitch)"],
-  ["glDrop", "Szum w polach (titler)",0, 1,  0,   .001, "Zakłócenia (glitch)"],
-  ["glRate", "Tempo zakłóceń",      0, 1,   .3,  .001, "Zakłócenia (glitch)"],
+  ["sClip",  "Clipping (przester)", 0, 1,   0,   .001, "Sygnał CVBS (bending)"],
+  ["sHpf",   "Odcięcie niskich (HPF)",0, 1,  0,   .001, "Sygnał CVBS (bending)"],
+  ["sXcol",  "Cross-color (luma→kolor)",0,1, 0,   .001, "Sygnał CVBS (bending)"],
+  ["sBurst", "Błąd burstu (kolor)", 0, 1,   0,   .001, "Sygnał CVBS (bending)"],
+  ["sHan",   "Hanover bars (PAL)",  0, 1,   0,   .001, "Sygnał CVBS (bending)"],
+  ["sEcho",  "Echo linii",         -1, 1,   0,   .001, "Sygnał CVBS (bending)"],
+  ["sEchoN", "Echo: opóźnienie [linie]",-40,40, 8, .01, "Sygnał CVBS (bending)"],
+  ["sGhost", "Ghosting (odbicie)", -1, 1,   0,   .001, "Sygnał CVBS (bending)"],
+  ["sGhostD","Ghosting: odstęp [px]",2, 80, 18,  .01,  "Sygnał CVBS (bending)"],
+  ["sDbMode","Magistrala danych",   0, 3,   0,   1,    "Sygnał CVBS (bending)"],
+  ["sDbBit", "Bit magistrali",      0, 7,   7,   1,    "Sygnał CVBS (bending)"],
+  ["injAmt", "Oscylator: poziom",   0, 1,   0,   .001, "Oscylator (wstrzyknięcie)"],
+  ["injFreq","Oscylator: częstotliwość",0,1,.3505,.0001,"Oscylator (wstrzyknięcie)"],
+  ["injShape","Oscylator: kształt", 0, 3,   0,   1,    "Oscylator (wstrzyknięcie)"],
+  ["injTo",  "Oscylator: dokąd",    0, 2,   0,   1,    "Oscylator (wstrzyknięcie)"],
+  ["inRoll", "Przewijanie V wejścia",-1, 1, 0,   .001, "Wejście bez synchro", 2],
+  ["inSkew", "Ukos H wejścia",     -1, 1,   0,   .001, "Wejście bez synchro", 2],
+  ["sDirty", "Dirty mix (sumowanie)",0, 1,  0,   .001, "Wejście bez synchro"],
+  ["glAddr", "Bufor: mieszanie adresów",0,1, 0,  .001, "Bufor cyfrowy i synchro"],
+  ["glFreeze","Bufor: zamrożone bloki",0, 1, 0,  .001, "Bufor cyfrowy i synchro"],
+  ["glSync", "Utrata synchr. H",    0, 1,   0,   .001, "Bufor cyfrowy i synchro"],
+  ["glJit",  "Drżenie linii",       0, 1,   0,   .001, "Bufor cyfrowy i synchro"],
+  ["glRoll", "Skok / roll V",       0, 1,   0,   .001, "Bufor cyfrowy i synchro"],
+  ["glSmear","Rozciąganie (S&H)",   0, 1,   0,   .001, "Bufor cyfrowy i synchro"],
+  ["glChroma","Pasy koloru",        0, 1,   0,   .001, "Bufor cyfrowy i synchro"],
+  ["glDrop", "Szum w polach (titler)",0, 1,  0,   .001, "Bufor cyfrowy i synchro"],
+  ["glRate", "Tempo zakłóceń",      0, 1,   .3,  .001, "Bufor cyfrowy i synchro"],
   ["crt",      "CRT wł/wył",        0, 1,   0,   1,    "Monitor i CRT (tylko podgląd i nagranie)"],
   ["crtBlur",  "Rozmycie PAL",      0, 1,   .45, .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
   ["crtScan",  "Scanlines",         0, 1,   .55, .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
@@ -345,13 +369,18 @@ let morph = null;                            // trwające przejście między sce
 const MODES = ["mix", "luma key", "wipe", "key odwr.", "chroma"];
 const SHAPES = ["koło", "kwadrat", "romb", "gwiazda", "krzyż", "poziomy", "pionowy", "ukos", "żaluzje", "zegar", "maska", "figury"];
 const INPUTS = ["figury", "klip", "grabber", "czarne"], INPUT_V = ["gen", "clip", "cam", "black"];
+const injHz = p => .1 * 10 ** (p * 7.7);      // 0.1 Hz … 5 MHz, skala logarytmiczna
 const MASK_TYPES = ["Trinitron (aperture grille)", "Shadow mask (delta)", "Slot mask (TV)", "PVM/BVM (gęsta)"];
 const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mspeed: v => (2 ** v).toFixed(2) + "×", morph: v => v.toFixed(2) + " s", mode: v => MODES[v], wipeShape: v => SHAPES[v], inp: v => INPUTS[v],
-  keyPan: v => v ? "mix" : "wzmoc.", crtMaskType: v => MASK_TYPES[v] };
+  keyPan: v => v ? "mix" : "wzmoc.", crtMaskType: v => MASK_TYPES[v],
+  injFreq: v => { const f = injHz(v); return f >= 1e6 ? (f / 1e6).toFixed(2) + " MHz" : f >= 1e3 ? (f / 1e3).toFixed(1) + " kHz" : f >= 10 ? f.toFixed(1) + " Hz" : f.toFixed(2) + " Hz"; },
+  injShape: v => ["sinus", "kwadrat", "piła", "szum S&H"][v], injTo: v => ["jasność", "kolor", "synchro H"][v],
+  sDbMode: v => ["wył.", "odwróć bit", "bit = 0", "bit = 1"][v], sDbBit: v => "D" + v + " (" + (1 << v) + ")" };
 let grp = "";
 for (const [k, lab, mn, mx, d, st, g, curve] of P) {
-  const box = BOXES[g] ? document.getElementById(BOXES[g]) : sl;
-  if (g !== grp && !BOXES[g]) { grp = g; sl.insertAdjacentHTML("beforeend", `<h2>${g}<button class="grpReset" data-g="${g}" title="Przywróć domyślne wartości tej sekcji">⟲ reset</button></h2>`); }
+  const gl = /^(Circuit bending|Sygnał CVBS|Oscylator|Wejście bez synchro|Bufor cyfrowy)/.test(g) ? document.getElementById("glitchSliders") : sl;
+  const box = BOXES[g] ? document.getElementById(BOXES[g]) : gl;
+  if (g !== grp && !BOXES[g]) { grp = g; gl.insertAdjacentHTML("beforeend", `<h2>${g}<button class="grpReset" data-g="${g}" title="Przywróć domyślne wartości tej sekcji">⟲ reset</button></h2>`); }
   const mid = (mn + mx) / 2, half = (mx - mn) / 2;
   const toVal = pos => curve ? mid + Math.sign(pos) * Math.abs(pos) ** curve * half : pos;
   const toPos = v => curve ? Math.sign(v - mid) * Math.min(1, Math.abs(v - mid) / half) ** (1 / curve) : v;
@@ -373,7 +402,9 @@ function resetKeys(keys, what) {
   for (const k of keys) { if (k === "inp") continue; if (morph) delete morph.to[k]; setParam(k, P_DEF[k]); }
   msg(`Reset: ${what}.`);
 }
-const MIX_GROUPS = ["Mikser", "Korekcja wejścia", "Tor analogowy", "Geometria (timing)", "Cyfrowy VIDEO1 (MX10)", "Circuit bending (enhancer)", "Zakłócenia (glitch)"];
+const GLITCH_GROUPS = ["Circuit bending (enhancer)", "Sygnał CVBS (bending)", "Oscylator (wstrzyknięcie)", "Wejście bez synchro", "Bufor cyfrowy i synchro"];
+const MIX_GROUPS = ["Mikser", "Korekcja wejścia", "Tor analogowy", "Geometria (timing)", "Cyfrowy VIDEO1 (MX10)", ...GLITCH_GROUPS];
+document.getElementById("glitchReset").onclick = () => resetKeys(P.filter(p => GLITCH_GROUPS.includes(p[6])).map(p => p[0]), "wszystkie glitche");
 document.querySelectorAll(".grpReset").forEach(b => b.onclick = () => resetKeys(P.filter(p => p[6] === b.dataset.g).map(p => p[0]), b.dataset.g));
 document.getElementById("mixReset").onclick = () => resetKeys(P.filter(p => MIX_GROUPS.includes(p[6])).map(p => p[0]), "wszystkie parametry miksera");
 document.getElementById("crtReset").onclick = () => resetKeys(P.filter(p => BOXES[p[6]] === "crtSliders").map(p => p[0]), "CRT i monitor");
@@ -481,6 +512,8 @@ uniform float gain, lift, sat, hue, sharp, cdel, noise;
 uniform float tiltX, tiltY, fov;
 uniform float glSync, glJit, glRoll, glSmear, glChroma, glDrop, glRate, glAddr, glFreeze;
 uniform float bWarp, bTear, bRing, bRingF, bStreak, bFold, bRainbow;
+uniform float sClip, sHpf, sXcol, sBurst, sHan, sEcho, sEchoN, sGhost, sGhostD, sDbMode, sDbBit;
+uniform float injAmt, injShape, injTo, injPh, injL, injX, inRoll, inSkew, sDirty;
 uniform float dx, dy, zoom, rot, digi, paint, mosaic, nega, t, aspect;
 uniform vec2 liveScale;
 uniform float keyPan, wipeShape, wipeSoft, wipeInv, ckTol, ckSoft, inBri, inCon, inSat, inGam, inHue, hasMask, pick;
@@ -536,6 +569,11 @@ vec2 glitchQ(vec2 q){
     q = (vec2(a) + .5) / res;
   }
   return q;
+}
+// --- wstrzyknięty oscylator: faza liczona od czasu piksela w rastrze PAL (64 µs na linię, 52 µs aktywnej części)
+float injW(vec2 p){
+  float ph = injPh + injL * floor(p.y * res.y) + injX * p.x, s = injShape;
+  return s < .5 ? sin(ph * 6.2832) : s < 1.5 ? (fract(ph) < .5 ? 1. : -1.) : s < 2.5 ? fract(ph) * 2. - 1. : gh1(floor(ph)) * 2. - 1.;
 }
 // --- zbendowany enhancer: zjawiska zależne od obrazu, linia po linii
 float lumAt(vec2 q){ return dot(texture(uLoop, q).rgb, vec3(.299, .587, .114)); }
@@ -640,6 +678,7 @@ void main(){
   vec2 q = geom(uv);
   if (glSync + glJit + glRoll + glSmear + glAddr > 0.) q = glitchQ(q);
   if (abs(bWarp) + bTear > 0.) q = bendQ(q);
+  if (injAmt > 0. && injTo > 1.5) q.x += injW(uv) * injAmt * .08;            // oscylator w synchro H: linie falują
   if (mosaic > .5) { vec2 b = mosaic / res; q = (floor(q/b)+.5)*b; }
   float px = 1./res.x;
   // --- luminancja: w torze cyfrowym 512 próbek/linię, plus peaking (ostrzenie)
@@ -652,6 +691,27 @@ void main(){
   C /= 7.;
   // --- błąd fazy PAL / hue, nasycenie, wzmocnienie, lift
   if (bRing + bStreak + bFold + bRainbow > 0.) Y = bendY(Y, q, C);
+  // --- sygnał CVBS: pasmo, odbicia, echo linii, przenikanie jasności do koloru
+  float ln = floor(q.y * res.y);
+  if (sHpf > 0.) { float m = 0.; for (int i = 1; i <= 4; i++) m += lumAt(q + vec2(float(i) * 14. * px, 0.)) + lumAt(q - vec2(float(i) * 14. * px, 0.));
+    Y -= sHpf * m / 8. * .9; }                                                // znikają duże plamy, zostają zmiany jasności
+  if (sGhost != 0.) Y += sGhost * .7 * lumAt(q - vec2(sGhostD * px, 0.));      // odbicie od niedopasowanej impedancji
+  if (sEcho != 0.) Y += sEcho * .7 * lumAt(q + vec2(0., floor(sEchoN) / res.y)); // sprzężenie przez linię opóźniającą
+  if (sXcol > 0.) {                                                             // cross-color: detale jasności dekodowane jako kolor
+    float hf = y0 - .5 * (yl + yr), ph = q.x * res.x * 2.06 + ln * 1.5708 + t * 3.1;
+    C += sXcol * hf * 4. * vec2(cos(ph), sin(ph));
+  }
+  if (injAmt > 0. && injTo < 1.5) {
+    float w = injW(uv) * injAmt;
+    if (injTo < .5) Y += w * .5; else { float b = w * 3.1416; C = mat2(cos(b), sin(b), -sin(b), cos(b)) * C + injAmt * .4 * vec2(cos(b), sin(b)) * (.3 + Y); }
+  }
+  if (sBurst > 0.) {                                                            // uszkodzony burst: pływa odcień i nasycenie, kolor gaśnie
+    float fr = floor(t * 25.), d = sBurst * (sin(t * 1.3) * 1.4 + (gh1(fr * .7) - .5) * 2.5);
+    C = mat2(cos(d), sin(d), -sin(d), cos(d)) * C * (1. - sBurst * gh1(fr * 1.3) * .8);
+    if (gh1(fr * 3.3) < sBurst * .15) C *= 0.;
+  }
+  if (sHan > 0.) { float d = (mod(ln, 2.) * 2. - 1.) * sHan * .9; C = mat2(cos(d), sin(d), -sin(d), cos(d)) * C; }
+  if (sClip > 0.) { Y = min(Y * (1. + sClip * 3.) - sClip * .12, 1.); C = clamp(C * (1. + sClip * 2.), -.25, .25); }
   float a = radians(hue); C = mat2(cos(a),sin(a),-sin(a),cos(a)) * C * sat;
   Y = Y*gain + lift;
   if (digi > .5) {                        // kwantyzacja 8 bit / paint 1..8 bit
@@ -662,9 +722,17 @@ void main(){
   vec3 loop = clamp(toRGB * vec3(clamp(Y,0.,1.05), C), 0., 1.);
   if (q.x<0.||q.x>1.||q.y<0.||q.y>1.) loop = vec3(0);   // poza rastrem = czerń
   if (glChroma + glDrop > 0.) loop = glitchC(loop, q);
+  if (sDbMode > .5) {                                                       // magistrala danych: jeden bit każdego kanału
+    ivec3 v = ivec3(loop * 255. + .5); int m = 1 << int(sDbBit + .5);
+    v = sDbMode < 1.5 ? v ^ m : sDbMode < 2.5 ? v & ~m : v | m;
+    loop = vec3(v) / 255.;
+  }
 
   vec2 lq = (vec2(uv.x, 1.-uv.y) - .5) * liveScale + .5;           // dopasowanie proporcji wejścia
-  vec3 live = (lq.x<0.||lq.x>1.||lq.y<0.||lq.y>1.) ? vec3(0) : enhance(texture(uLive, lq).rgb);
+  bool blank = false;
+  if (inRoll != 0.) { lq.y = fract(lq.y + t * inRoll * .6); blank = lq.y < .07; }   // wejście bez synchro V: przewija się z belką
+  if (inSkew != 0.) lq.x = fract(lq.x + inSkew * (lq.y * 2. + t * .4));           // bez synchro H: ukośne rozjechanie
+  vec3 live = (blank || lq.x<0.||lq.x>1.||lq.y<0.||lq.y>1.) ? vec3(0) : enhance(texture(uLive, lq).rgb);
   float md = floor(mode + .5);
   vec3 outc;
   if (pick > .5) outc = live;                                         // pipeta: pokazuje samo wejście
@@ -679,6 +747,11 @@ void main(){
     float k = smoothstep(ckTol, ckTol + ckSoft + .001, dist);
     outc = keyMix(loop, live, k);
   } else outc = mix(loop*fb, live, wipeMask(uv));                     // wipe (kształty, maska) + joystick
+  if (sDirty > 0.) {                                                      // dirty mix: dwa sygnały zsumowane, podnośne się dudnią
+    vec3 sm = loop * fb + live; vec3 yy = toYUV * sm; float b = sin(floor(uv.y * res.y) * .07 + t * 2.3) * 3.1416 * sDirty;
+    yy.yz = mat2(cos(b), sin(b), -sin(b), cos(b)) * yy.yz;
+    outc = mix(outc, clamp(toRGB * yy, 0., 1.), sDirty);
+  }
   outc += (hash(uv*res) - .5) * noise;
   if (glFreeze > 0.) {                                                    // bufor: część bloków nie jest zapisywana (stoi)
     float tk = gTick(), k = 1. + floor(gh1(tk * 2.3) * 3.);
@@ -786,7 +859,7 @@ function clearLoop() { for (const f of fbos) { gl.bindFramebuffer(gl.FRAMEBUFFER
 clearLoop();
 const liveTex = tex(W, H), maskTex = tex(4, 4), figTex = tex(4, 4);
 let liveW = W, liveH = H;
-const U = {}; for (const n of ["uLoop","uLive","uMask","uFig","hasFig","keyCol","hasMask","pick","res","t","aspect","liveScale",...P.map(p => p[0])]) U[n] = gl.getUniformLocation(pLoop, n);
+const U = {}; for (const n of ["uLoop","uLive","uMask","uFig","hasFig","keyCol","hasMask","pick","res","t","aspect","liveScale","injPh","injL","injX",...P.map(p => p[0])]) U[n] = gl.getUniformLocation(pLoop, n);
 
 // ---------------------------------------------------------------- wejście na żywo
 const gen = document.createElement("canvas"); gen.width = W; gen.height = H;
@@ -881,7 +954,7 @@ randomGen();
 // ---------------------------------------------------------------- zakładki panelu
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
-  for (const id of ["tabMain", "tabClips", "tabShapes", "tabMod", "tabCrt"]) document.getElementById(id).hidden = id !== b.dataset.tab;
+  for (const id of ["tabMain", "tabGlitch", "tabClips", "tabShapes", "tabMod", "tabCrt"]) document.getElementById(id).hidden = id !== b.dataset.tab;
   if (b.dataset.tab === "tabShapes") renderObjs();
 });
 
@@ -1517,7 +1590,9 @@ function step() {
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.uniform1i(U.uMask, 2);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, figTex); gl.uniform1i(U.uFig, 3); gl.uniform1f(U.hasFig, step.figWipe ? 1 : 0);
     gl.uniform3f(U.keyCol, ...keyRGB); gl.uniform1f(U.hasMask, hasMask ? 1 : 0); gl.uniform1f(U.pick, picking ? 1 : 0);
-    gl.uniform2f(U.res, W, H); gl.uniform1f(U.t, t); gl.uniform1f(U.aspect, dispAspect);
+    gl.uniform2f(U.res, W, H); gl.uniform1f(U.t, t);
+    { const f = injHz(EV.injFreq), fr = x => x - Math.floor(x);   // faza oscylatora w double, do shadera tylko części ułamkowe
+      gl.uniform1f(U.injPh, fr(f * t)); gl.uniform1f(U.injL, fr(f * 64e-6)); gl.uniform1f(U.injX, f * 52e-6); } gl.uniform1f(U.aspect, dispAspect);
     gl.uniform2f(U.liveScale, ...liveScale());
     for (const p of P) if (U[p[0]]) gl.uniform1f(U[p[0]], EV[p[0]]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[writeIdx]); gl.viewport(0, 0, W, H);
@@ -1978,8 +2053,8 @@ function thumbTick() {
 const ctlBtn = document.getElementById("ctlBtn");
 // Strony control layoutu: bez przewijania w bok. Strona 2 = Figury, a gdy strona 1 dalej się nie mieści,
 // przechodzą na nią kolejne sekcje (Mod, CRT, Klipy). Podgląd jest na obu stronach.
-const CTL_TABS = ["tabMain", "tabClips", "tabShapes", "tabMod", "tabCrt"], CTL_MOVE = ["tabShapes", "tabMod", "tabCrt", "tabClips"];
-const CTL_NAMES = { tabMain: "Mikser", tabClips: "Klipy", tabShapes: "Figury", tabMod: "Mod", tabCrt: "CRT" };
+const CTL_TABS = ["tabMain", "tabGlitch", "tabClips", "tabShapes", "tabMod", "tabCrt"], CTL_MOVE = ["tabShapes", "tabGlitch", "tabMod", "tabCrt", "tabClips"];
+const CTL_NAMES = { tabMain: "Mikser", tabGlitch: "Glitch", tabClips: "Klipy", tabShapes: "Figury", tabMod: "Mod", tabCrt: "CRT" };
 const uiEl = document.getElementById("ui"), pgBtns = [...document.querySelectorAll("#ctlPages button")];
 let ctlPage = 1, ctlP2 = ["tabShapes"], ctlColW = 0;
 const isCtl = () => document.body.classList.contains("ctl");
