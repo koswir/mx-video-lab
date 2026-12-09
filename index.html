@@ -46,6 +46,7 @@
   .li b { color:#888; width:22px; } .li span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .li.on { border-color:#4c8; background:#1b2a20; } .li button { margin:0; padding:0 6px; }
   .tabs button { padding:5px 2px; }
+  .lpt { color:#aaa; font-variant-numeric:tabular-nums; margin:0 6px 0 2px; }
   label.ck { display:inline-flex; gap:4px; align-items:center; color:#aaa; margin:2px 0; }
   #masters .scene { border-color:#555; }
   .obj label.ck { display:inline-flex; gap:4px; align-items:center; margin-right:10px; color:#aaa; }
@@ -157,6 +158,11 @@
   <canvas class="thumb" id="clipThumb" title="Podgląd wejścia (bez efektów)"></canvas>
   <div><button id="play">⏯ Play / pauza</button><button class="learn" data-act="play" title="MIDI learn">●</button> <span id="tm">--:--</span></div>
   <div id="filmSliders"></div>
+  <div><button id="lpIn" title="Punkt IN = aktualne miejsce klipu">[ IN</button><button class="learn" data-act="loopIn" title="MIDI learn">●</button><span id="lpInT" class="lpt">--</span>
+    <button id="lpOut" title="Punkt OUT = aktualne miejsce klipu (włącza pętlę)">OUT ]</button><button class="learn" data-act="loopOut" title="MIDI learn">●</button><span id="lpOutT" class="lpt">--</span>
+    <button id="lpClr" title="Usuń punkty pętli tego klipu">✕</button></div>
+  <div><label class="ck"><input type="checkbox" id="lpOn"> pętla IN–OUT</label><button class="learn" data-act="loopOn" title="MIDI learn">●</button>
+    <label class="ck" title="Czas przenikania końca pętli w jej początek (tylko pliki, nie YouTube)">przenikanie <input type="range" id="lpXf" min="0" max="3" step="0.05" value="0" style="width:70px"> <span id="lpXfT">0.00 s</span></label></div>
   <div><button id="arm" title="Następne kliknięcie sceny zapisze w niej aktualne miejsce i prędkość">✎ Zapisz do sceny</button><button class="learn" data-act="arm" title="MIDI learn">●</button>
     <label class="ck"><input type="checkbox" class="sync" data-set="video"> sync z masterem</label></div>
   <div class="scenes" id="scenes"></div>
@@ -860,12 +866,14 @@ function selectClip(i, start = null, keepInp = false) {   // keepInp: master/sce
     return;
   }
   clipCur = i; fileURL = c.url; fileKey = c.key; clipStart = start;
+  clipXf = null; clipB.pause(); clipB.removeAttribute("src");
   useFile(); setMedia("file");
 }
 video.addEventListener("loadedmetadata", () => {
   if (media.kind !== "file") return;
   media.rate(2 ** V.speed);
   if (clipStart) { lastScrub = performance.now(); video.currentTime = Math.min(clipStart.t, Math.max(0, video.duration - .05)); clipStart = null; }
+  loopPrime(); renderLoop();
 });
 clipListEl.onclick = e => {
   const x = e.target.closest("[data-x]");
@@ -908,7 +916,7 @@ const media = {
       ytPlayer.setPlaybackRate(a.reduce((b, x) => Math.abs(Math.log(x / r)) < Math.abs(Math.log(b / r)) ? x : b, 1));
     }
   },
-  seek(t) { const d = this.dur(); if (!d) return; pendingSeek = Math.max(0, Math.min(t, d - .05)); flushSeek(); },
+  seek(t) { const d = this.dur(); if (!d) return; loopCancel(); pendingSeek = Math.max(0, Math.min(t, d - .05)); flushSeek(); },
   key() { return this.kind === "file" ? fileKey : this.kind === "yt" ? "y:" + ytId : null; },
 };
 function flushSeek() {
@@ -930,7 +938,7 @@ function setMedia(kind) {
   media.kind = kind; pendingSeek = null;
   if (kind) media.rate(2 ** V.speed);
   if (kind !== "file") clipStart = null;
-  renderClips(); renderScenes();
+  renderClips(); renderScenes(); loopCancel(); renderLoop();
 }
 const tmEl = document.getElementById("tm");
 function mediaTick() {
@@ -938,10 +946,96 @@ function mediaTick() {
   const d = media.dur();
   if (!media.kind || !d) { tmEl.textContent = "--:--"; return; }
   const t = media.time();
+  loopTick(t);
   tmEl.textContent = `${fmtTime(t)} / ${fmtTime(d)}${media.playing() ? "" : " ⏸"}`;
   if (!scrubbing && performance.now() - lastScrub > 400) { inputs.pos.inp.value = t / d; inputs.pos.upd(); }
 }
 document.getElementById("play").onclick = () => media.toggle();
+
+// ---------------------------------------------------------------- pętla klipu IN–OUT z przenikaniem
+// Punkty pamiętane osobno dla każdego klipu (i filmu YouTube). Przenikanie: druga kopia klipu (clipB) czeka
+// ustawiona na IN, rusza na (OUT − przenikanie) i jest mieszana z końcówką; potem główny odtwarzacz przejmuje miejsce.
+let loops = {}; try { loops = JSON.parse(store.get("mxfbLoops") || "{}") || {}; } catch (e) {}
+const clipB = document.createElement("video"); clipB.muted = true; clipB.playsInline = true; clipB.preload = "auto";
+const clipMix = document.createElement("canvas"), cm2 = clipMix.getContext("2d", { alpha: false });
+let clipXf = null, loopPrevT = null;
+const lpEls = { in: document.getElementById("lpInT"), out: document.getElementById("lpOutT"), on: document.getElementById("lpOn"),
+  xf: document.getElementById("lpXf"), xfT: document.getElementById("lpXfT") };
+function curLoop() { const k = media.key(); return k ? (loops[k] ||= { a: null, b: null, on: false, xf: 0 }) : null; }
+function saveLoops() {
+  for (const k in loops) { const L = loops[k]; if (L.a == null && L.b == null && !L.xf) delete loops[k]; }
+  store.set("mxfbLoops", JSON.stringify(loops));
+}
+function renderLoop() {
+  const L = media.key() ? loops[media.key()] : null;
+  lpEls.in.textContent = L && L.a != null ? fmtTime(L.a) : "--";
+  lpEls.out.textContent = L && L.b != null ? fmtTime(L.b) : "--";
+  lpEls.on.checked = !!(L && L.on); lpEls.xf.value = L ? L.xf : 0; lpEls.xfT.textContent = (L ? L.xf : 0).toFixed(2) + " s";
+}
+function loopRange(L) {                      // [IN, OUT] albo null, gdy pętla nieaktywna
+  if (!L || !L.on) return null;
+  const d = media.dur(), a = L.a ?? 0, b = L.b ?? d;
+  return b - a > .2 ? [a, b] : null;
+}
+function loopXfDur(L, a, b) { return media.kind === "file" ? Math.min(L.xf || 0, (b - a) / 2) : 0; }
+function loopCancel() {
+  if (clipXf) { clipXf = null; clipB.pause(); }
+  loopPrevT = null; loopPrime();
+}
+function loopPrime() {                       // druga kopia klipu czeka na punkcie IN
+  const L = media.kind === "file" ? curLoop() : null, r = loopRange(L);
+  if (!r || !loopXfDur(L, ...r)) return;
+  if (clipB.getAttribute("src") !== fileURL) { clipB.src = fileURL; clipB.loop = false; }
+  if (!clipXf && Math.abs(clipB.currentTime - r[0]) > .02) { try { clipB.currentTime = r[0]; } catch (e) {} }
+}
+function loopTick(t) {
+  const L = curLoop(), r = loopRange(L), prev = loopPrevT; loopPrevT = t;
+  if (clipXf) {                              // trwa przenikanie
+    if (clipXf.phase === "fade" && performance.now() - clipXf.t0 >= clipXf.dur) {
+      clipXf.phase = "hand";                 // przejęcie: główny odtwarzacz skacze tam, gdzie jest kopia
+      const target = clipB.currentTime + .12 * video.playbackRate;
+      video.addEventListener("seeked", () => { clipXf = null; clipB.pause(); loopPrevT = null; loopPrime(); }, { once: true });
+      video.currentTime = target;
+    }
+    return;
+  }
+  if (!r || prev == null || !media.playing()) return;
+  const [a, b] = r, xf = loopXfDur(L, a, b);
+  if (xf > 0 && clipB.readyState >= 2 && prev < b - xf && t >= b - xf) {
+    clipB.playbackRate = video.playbackRate; clipB.play().catch(() => {});
+    clipXf = { phase: "fade", t0: performance.now(), dur: xf * 1000 / video.playbackRate };
+  } else if (t >= b && t < b + 1.5 && (prev < b + 1.5)) {   // twarde zapętlenie (także tuż po ustawieniu OUT); skrecz daleko za OUT nie zawija
+    if (media.kind === "file") { video.currentTime = a; loopPrevT = a; }
+    else { lastYtSeek = 0; pendingSeek = a; flushSeek(); loopPrevT = a; }
+  }
+}
+function clipFrame() {                       // klatka klipu z przenikaniem (albo null, gdy go nie ma)
+  if (!clipXf || clipB.readyState < 2 || !video.videoWidth) return null;
+  const w = video.videoWidth, h = video.videoHeight;
+  if (clipMix.width !== w || clipMix.height !== h) { clipMix.width = w; clipMix.height = h; }
+  const k = clipXf.phase === "fade" ? Math.min(1, (performance.now() - clipXf.t0) / clipXf.dur) : 1;
+  cm2.globalAlpha = 1; cm2.drawImage(video, 0, 0, w, h);
+  cm2.globalAlpha = k * k * (3 - 2 * k); cm2.drawImage(clipB, 0, 0, w, h); cm2.globalAlpha = 1;
+  return clipMix;
+}
+function setLoopPoint(which) {
+  if (!media.kind) { msg("Najpierw wczytaj klip (zakładka Klipy)."); return; }
+  const L = curLoop(), t = media.time();
+  if (which === "a") { L.a = t; if (L.b != null && L.b <= t + .2) L.b = null; }
+  else { if (t <= (L.a ?? 0) + .2) { msg("OUT musi być za punktem IN."); return; } L.b = t; L.on = true; }
+  saveLoops(); renderLoop(); loopCancel();
+  msg(`Pętla klipu: ${fmtTime(L.a ?? 0)} – ${L.b != null ? fmtTime(L.b) : "koniec"}${L.on ? "" : " (wyłączona)"}.`);
+}
+function loopToggle() {
+  const L = curLoop(); if (!L) { msg("Najpierw wczytaj klip (zakładka Klipy)."); return; }
+  L.on = !L.on; saveLoops(); renderLoop(); loopCancel(); msg(L.on ? "Pętla IN–OUT włączona." : "Pętla IN–OUT wyłączona.");
+}
+document.getElementById("lpIn").onclick = () => setLoopPoint("a");
+document.getElementById("lpOut").onclick = () => setLoopPoint("b");
+lpEls.on.onchange = () => { const L = curLoop(); if (!L) { lpEls.on.checked = false; return; } L.on = lpEls.on.checked; saveLoops(); loopCancel(); };
+lpEls.xf.oninput = () => { const L = curLoop(); lpEls.xfT.textContent = (+lpEls.xf.value).toFixed(2) + " s"; if (!L) return;
+  L.xf = +lpEls.xf.value; saveLoops(); loopCancel(); if (L.xf && media.kind === "yt") msg("YouTube: pętla działa bez przenikania."); };
+document.getElementById("lpClr").onclick = () => { const k = media.key(); if (!k) return; delete loops[k]; saveLoops(); loopCancel(); renderLoop(); msg("Punkty pętli usunięte."); };
 
 // ---------------------------------------------------------------- sceny (start + prędkość)
 const scenesEl = document.getElementById("scenes");
@@ -1072,7 +1166,8 @@ function step() {
   gl.bindTexture(gl.TEXTURE_2D, liveTex);
   if (V.inp === 0) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); liveW = W; liveH = H; }
   else if (el && el.readyState >= 2 && el.videoWidth) {
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, el); liveW = el.videoWidth; liveH = el.videoHeight;
+    const src = el === video ? clipFrame() || el : el;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); liveW = el.videoWidth; liveH = el.videoHeight;
   }
   else { g2.fillStyle = "#000"; g2.fillRect(0, 0, W, H); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); liveW = W; liveH = H; }
   step.figWipe = figWipe;
@@ -1178,13 +1273,13 @@ function runAct(a) {
   if (/^pre\d$/.test(a)) return presetBank.hit(+a.slice(3));
   if (/^master\d$/.test(a)) return masterHit(+a.slice(6));
   ({ play: () => media.toggle(), clear: clearLoop, freeze: toggleFreeze, rec: toggleRec, arm: () => toggleArm(),
-     mplay: maskToggle, out: () => outBtn.onclick(), crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, presNext: nextPreset, gen: () => { randomGen(); renderObjs(); setInp(0); } })[a]?.();
+     mplay: maskToggle, loopIn: () => setLoopPoint("a"), loopOut: () => setLoopPoint("b"), loopOn: loopToggle, out: () => outBtn.onclick(), crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, presNext: nextPreset, gen: () => { randomGen(); renderObjs(); setInp(0); } })[a]?.();
 }
 refreshActMarks();
 
 // ---------------------------------------------------------------- mapy MIDI: nazwane, plik .json
 // W pliku kanał "ch" to 1–16 (brak = dowolny kanał), nuta jako liczba (36) albo nazwa ("C1", "F#2"; C1 = 36).
-const ACT_NAMES = { out: "Wyjście na 2. monitor", play: "Play/pauza klipu", clear: "Wyczyść pętlę", freeze: "Freeze", rec: "Nagrywanie", arm: "Zapisz do sceny",
+const ACT_NAMES = { loopIn: "Pętla klipu: IN", loopOut: "Pętla klipu: OUT", loopOn: "Pętla klipu wł/wył", out: "Wyjście na 2. monitor", play: "Play/pauza klipu", clear: "Wyczyść pętlę", freeze: "Freeze", rec: "Nagrywanie", arm: "Zapisz do sceny",
   mplay: "Maska play/pauza", crt: "CRT wł/wył", wipe: "Losuj wipe", presNext: "Następny zestaw figur", gen: "Losuj figury" };
 const ACT_SETS = { scene: "Scena klipu", fig: "Scena figur", mask: "Scena maski", pre: "Scena całości", master: "Master" };
 function actLabel(a) { const m = a.match(/^(scene|fig|mask|pre|master)([0-7])$/); return m ? `${ACT_SETS[m[1]]} ${+m[2] + 1}` : ACT_NAMES[a] || null; }
@@ -1611,7 +1706,7 @@ document.getElementById("pfPreset").onclick = () => downloadJSON({ format: "mx-v
 document.getElementById("pfProject").onclick = () => downloadJSON({
   format: "mx-video-lab project", version: 1, sliders: sliderSnap(),
   shapes: genObjs, scenePresets: presetSlots, clipScenes: scenes, maskScenes, figScenes, shapePresets,
-  sync, keyColor: keyIn.value, midi: midiMapObj("projekt"),
+  sync, keyColor: keyIn.value, loops, midi: midiMapObj("projekt"),
 }, `mx-projekt-${stamp()}.json`);
 const isNum = x => typeof x === "number" && isFinite(x);
 const okScene = x => x && typeof x.k === "string" && isNum(x.t) && isNum(x.s) && x.s > 0 ? { k: x.k, t: x.t, s: x.s } : null;
@@ -1636,6 +1731,12 @@ function applyProject(d) {
     store.set("mxfbSync", JSON.stringify(sync)); done.push("sync");
   }
   if (/^#[0-9a-f]{6}$/i.test(d.keyColor || "")) setKey(d.keyColor);
+  if (d.loops && typeof d.loops === "object") {
+    for (const k in d.loops) { const L = d.loops[k]; if (!L || typeof k !== "string") continue;
+      const n = x => isNum(x) && x >= 0 ? x : null;
+      loops[k] = { a: n(L.a), b: n(L.b), on: !!L.on, xf: isNum(L.xf) ? Math.max(0, Math.min(3, L.xf)) : 0 }; }
+    saveLoops(); renderLoop(); done.push("pętle klipów");
+  }
   if (d.midi && (d.midi.controls?.length || d.midi.buttons?.length) && confirm("Projekt zawiera mapę MIDI. Wczytać ją też? (Zastąpi Twoje obecne przypisania.)")) {
     applyMidiMap(d.midi); done.push("mapa MIDI");
   }

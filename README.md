@@ -204,6 +204,19 @@ klip w ruchomą gwiazdę na tle pętli.
 - **Figury**: edytor figur generatora i ich sceny.
 - **CRT**: emulacja kineskopu i ustawienia monitora.
 
+### Pętla klipu (IN / OUT) z przenikaniem
+
+Pod suwakami pozycji i prędkości w zakładce Klipy:
+
+- **[ IN** ustawia początek pętli na aktualnym miejscu klipu.
+- **OUT ]** ustawia koniec pętli i od razu ją włącza.
+- **pętla IN–OUT** włącza i wyłącza pętlę. **✕** usuwa punkty.
+- **przenikanie** (0–3 s): końcówka pętli płynnie przechodzi w jej początek, a nie skacze.
+  Działa dla plików. YouTube zapętla się bez przenikania.
+
+Punkty zapamiętują się osobno dla każdego klipu i wchodzą do pliku projektu. IN, OUT i włącznik pętli
+mają kropki MIDI learn. Skrecz i sceny działają dalej normalnie: skok daleko za OUT nie jest zawijany.
+
 ### Listy klipów i masek, sceny
 
 W zakładce **Klipy** dodajesz naraz kilka plików wideo (K1, K2…) i kilka masek, obrazów albo wideo (M1, M2…).
