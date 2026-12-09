@@ -41,6 +41,8 @@
   .obj-h input[type=color] { width:30px; height:22px; padding:0; border:1px solid #333; background:#222; }
   .obj-h button { margin:0; padding:2px 7px; }
   .obj .row { grid-template-columns:84px 1fr 40px; margin:1px 0; }
+  label.ck { display:inline-flex; gap:4px; align-items:center; color:#aaa; margin:2px 0; }
+  #masters .scene { border-color:#555; }
   .obj label.ck { display:inline-flex; gap:4px; align-items:center; margin-right:10px; color:#aaa; }
   h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#888; margin:14px 0 4px; }
   .row { display:grid; grid-template-columns:96px 1fr 52px 18px; gap:4px; align-items:center; margin:3px 0; }
@@ -72,6 +74,9 @@
     <button id="wipeRand" title="Losowy kształt, miękkość, odwrócenie i środek wipe (klawisz W)">Losuj wipe</button><button class="learn" data-act="wipe" title="MIDI learn">●</button>
     <button id="full">Pełny ekran</button>
   </div>
+  <h2>Master</h2>
+  <div class="scenes" id="masters"></div>
+  <div class="note" style="margin-top:0">Master N odpala pole N we wszystkich zestawach z zaznaczonym „sync z masterem”. Pady MIDI: nuty 68–75.</div>
   <div>
     <select id="ar" title="Proporcje obrazu (klawisz A)">
       <option value="4:3">Proporcje: 4:3 (czarne pasy po bokach)</option>
@@ -88,8 +93,14 @@
   <div id="ytBox"></div>
   <div><button id="play">⏯ Play / pauza</button><button class="learn" data-act="play" title="MIDI learn">●</button> <span id="tm">--:--</span></div>
   <div id="filmSliders"></div>
-  <div><button id="arm" title="Następne kliknięcie sceny zapisze w niej aktualne miejsce i prędkość">✎ Zapisz do sceny</button><button class="learn" data-act="arm" title="MIDI learn">●</button></div>
+  <div><button id="arm" title="Następne kliknięcie sceny zapisze w niej aktualne miejsce i prędkość">✎ Zapisz do sceny</button><button class="learn" data-act="arm" title="MIDI learn">●</button>
+    <label class="ck"><input type="checkbox" class="sync" data-set="video"> sync z masterem</label></div>
   <div class="scenes" id="scenes"></div>
+  <h2>Sceny (cały obraz)</h2>
+  <div class="note" style="margin-top:0">Zapamiętują wszystkie suwaki (bez filmu i maski). Puste = zapis, pełne = przejście, Shift+klik = nadpisz, prawy klik = wyczyść. Morph to czas płynnego przejścia. Pady MIDI: nuty 60–67.</div>
+  <div id="sceneSliders"></div>
+  <div><label class="ck"><input type="checkbox" class="sync" data-set="preset"> sync z masterem</label></div>
+  <div class="scenes" id="presetScenes"></div>
   <h2>Nagrywanie</h2>
   <div><button id="rec">● Nagrywaj</button><button class="learn" data-act="rec" title="MIDI learn">●</button> <span id="recInfo"></span></div>
   <div id="recLinks"></div>
@@ -98,6 +109,11 @@
     <div><button id="pick" title="Kliknij, a potem kliknij w obraz: pobiera kolor z wejścia i włącza chroma key">🎯 Pipeta</button>
       <input type="color" id="keyCol" value="#00ff00" title="Kolor chroma key"> <span id="keyHex">#00ff00</span></div>
     <div><label>Maska wipe (obraz / wideo): <input type="file" id="maskFile" accept="image/*,video/*" style="width:150px"></label></div>
+    <div><button id="mplay">⏯ Maska play / pauza</button><button class="learn" data-act="mplay" title="MIDI learn">●</button> <span id="mtm">--:--</span></div>
+    <div id="maskSliders"></div>
+    <div><label class="ck"><input type="checkbox" class="sync" data-set="mask"> sync z masterem</label>
+      <span class="note">sceny maski wideo: nuty 52–59</span></div>
+    <div class="scenes" id="maskScenes"></div>
   </div>
   <div>
     <button id="save">Zapisz preset</button><button id="load">Wczytaj</button>
@@ -117,6 +133,7 @@
       <button id="objRand">Losuj figury</button>
     </div>
     <h2>Sceny figur</h2>
+    <div><label class="ck"><input type="checkbox" class="sync" data-set="fig"> sync z masterem</label></div>
     <div class="note" style="margin-top:0">Puste = zapis, pełne = wczytaj. Shift+klik = nadpisz, prawy klik = wyczyść. Pady MIDI: nuty 44–51.</div>
     <div class="scenes" id="figScenes"></div>
     <h2>Zestawy figur</h2>
@@ -172,29 +189,40 @@ const P = [
   ["nega",   "Nega",                0, 1,   0,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["delay",  "Opóźnienie [klatki]", 1, 4,   1,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["strobe", "Strobe [co N klatek]",1, 25,  1,   1,    "Cyfrowy VIDEO1 (MX10)"],
-  ["crt",      "CRT wł/wył",        0, 1,   0,   1,    "Monitor CRT (tylko podgląd i nagranie)"],
-  ["crtBlur",  "Rozmycie PAL",      0, 1,   .45, .01,  "Monitor CRT (tylko podgląd i nagranie)"],
-  ["crtScan",  "Scanlines",         0, 1,   .55, .01,  "Monitor CRT (tylko podgląd i nagranie)"],
-  ["crtMask",  "Siatka maski",      0, 1,   .4,  .01,  "Monitor CRT (tylko podgląd i nagranie)"],
-  ["crtCurve", "Wypukłość",         0, 1,   .35, .01,  "Monitor CRT (tylko podgląd i nagranie)"],
-  ["crtGlow",  "Poświata",          0, 1,   .35, .01,  "Monitor CRT (tylko podgląd i nagranie)"],
-  ["crtVig",   "Winieta",           0, 1,   .45, .01,  "Monitor CRT (tylko podgląd i nagranie)"],
+  ["crt",      "CRT wł/wył",        0, 1,   0,   1,    "Monitor i CRT (tylko podgląd i nagranie)"],
+  ["crtBlur",  "Rozmycie PAL",      0, 1,   .45, .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
+  ["crtScan",  "Scanlines",         0, 1,   .55, .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
+  ["crtMask",  "Siatka maski",      0, 1,   .4,  .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
+  ["crtCurve", "Wypukłość",         0, 1,   .35, .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
+  ["crtGlow",  "Poświata",          0, 1,   .35, .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
+  ["crtVig",   "Winieta",           0, 1,   .45, .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
+  ["crtLineW", "Grubość linii",    .5, 4,   1,   .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
+  ["crtGap",   "Przerwa linii",     0, 1,   .35, .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
+  ["monBri",   "Monitor: jasność", -.3, .3,  0,   .001, "Monitor i CRT (tylko podgląd i nagranie)"],
+  ["monCon",   "Monitor: kontrast", .5, 2,   1,   .001, "Monitor i CRT (tylko podgląd i nagranie)"],
+  ["monSat",   "Monitor: nasycenie", 0, 2,   1,   .001, "Monitor i CRT (tylko podgląd i nagranie)"],
+  ["monSharp", "Monitor: wyostrz.", 0, 2,   0,   .001, "Monitor i CRT (tylko podgląd i nagranie)"],
   ["pos",    "Pozycja (skrecz)",    0, 1,   0,   .0001,"Film"],
   ["speed",  "Prędkość",           -3, 2,   0,   .001, "Film"],   // log2: 0.125x .. 4x
+  ["mpos",   "Pozycja maski",       0, 1,   0,   .0001,"Maska"],
+  ["mspeed", "Prędkość maski",     -3, 2,   0,   .001, "Maska"],  // log2
+  ["morph",  "Morph [s]",           0, 10,  0,   .01,  "Sceny"],
 ];
 const V = {}; P.forEach(p => V[p[0]] = p[4]);
 let freeze = false;
 
 // ---------------------------------------------------------------- UI
 const sl = document.getElementById("sliders"), inputs = {};
+const BOXES = { Film: "filmSliders", Maska: "maskSliders", Sceny: "sceneSliders" };
+let morph = null;                            // trwające przejście między scenami
 const MODES = ["mix", "luma key", "wipe", "key odwr.", "chroma"];
 const SHAPES = ["koło", "kwadrat", "romb", "gwiazda", "krzyż", "poziomy", "pionowy", "ukos", "żaluzje", "zegar", "maska"];
-const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mode: v => MODES[v], wipeShape: v => SHAPES[v],
+const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mspeed: v => (2 ** v).toFixed(2) + "×", morph: v => v.toFixed(2) + " s", mode: v => MODES[v], wipeShape: v => SHAPES[v],
   keyPan: v => v ? "mix" : "wzmoc." };
 let grp = "";
 for (const [k, lab, mn, mx, d, st, g, curve] of P) {
-  const box = g === "Film" ? document.getElementById("filmSliders") : sl;
-  if (g !== grp && g !== "Film") { grp = g; sl.insertAdjacentHTML("beforeend", `<h2>${g}</h2>`); }
+  const box = BOXES[g] ? document.getElementById(BOXES[g]) : sl;
+  if (g !== grp && !BOXES[g]) { grp = g; sl.insertAdjacentHTML("beforeend", `<h2>${g}</h2>`); }
   const mid = (mn + mx) / 2, half = (mx - mn) / 2;
   const toVal = pos => curve ? mid + Math.sign(pos) * Math.abs(pos) ** curve * half : pos;
   const toPos = v => curve ? Math.sign(v - mid) * Math.min(1, Math.abs(v - mid) / half) ** (1 / curve) : v;
@@ -204,7 +232,7 @@ for (const [k, lab, mn, mx, d, st, g, curve] of P) {
   row.innerHTML = `<label>${lab}</label><input type=range min=${imn} max=${imx} step=${ist} value=${toPos(d)} title="Dwuklik: wartość domyślna"><span></span><button class=learn title="MIDI learn">●</button>`;
   const inp = row.querySelector("input"), out = row.querySelector("span");
   const upd = () => { V[k] = toVal(+inp.value); out.textContent = FMT[k] ? FMT[k](V[k]) : V[k].toFixed(dec); };
-  inp.oninput = () => { upd(); HOOK[k]?.(); }; upd();
+  inp.oninput = () => { upd(); HOOK[k]?.(); if (morph) delete morph.to[k]; }; upd();
   inp.ondblclick = () => { inp.value = toPos(d); upd(); HOOK[k]?.(); };
   row.querySelector(".learn").onclick = e => startLearn(k, e.target);
   inputs[k] = { inp, upd, toPos, imn, imx, st, btn: row.querySelector(".learn") };
@@ -252,7 +280,9 @@ function onMidi(m) {
   if (ty === 0x90 && d2 > 0) {                                     // nuta = przycisk (pad)
     const nid = `n:${ch}:${d1}`;
     if (actLearn) return bindAct(nid);
-    const a = actMap[nid] ?? (d1 >= 36 && d1 <= 43 ? "scene" + (d1 - 36) : d1 >= 44 && d1 <= 51 ? "fig" + (d1 - 44) : null);
+    const a = actMap[nid] ?? (d1 >= 36 && d1 <= 43 ? "scene" + (d1 - 36) : d1 >= 44 && d1 <= 51 ? "fig" + (d1 - 44)
+      : d1 >= 52 && d1 <= 59 ? "mask" + (d1 - 52) : d1 >= 60 && d1 <= 67 ? "pre" + (d1 - 60)
+      : d1 >= 68 && d1 <= 75 ? "master" + (d1 - 68) : null);
     if (a) runAct(a);
     return;
   }
@@ -385,11 +415,21 @@ void main(){
 const FS_SHOW = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
 uniform sampler2D tex; uniform vec2 sc;
-uniform float crt, crtBlur, crtScan, crtMask, crtCurve, crtGlow, crtVig, crtLines;
+uniform float crt, crtBlur, crtScan, crtMask, crtCurve, crtGlow, crtVig, crtLines, crtGap, monBri, monCon, monSat, monSharp;
 vec3 samp(vec2 q){ return texture(tex, (q - .5) * sc + .5).rgb; }
 // Monitor CRT: działa tylko na wyświetlanym obrazie, nie wraca do pętli feedbacku.
+vec3 mon(vec3 c){                          // pokrętła monitora: jasność, kontrast, nasycenie
+  c = (c - .5) * monCon + .5 + monBri;
+  return mix(vec3(dot(c, vec3(.299, .587, .114))), c, monSat);
+}
 void main(){
-  if (crt < .5) { o = vec4(samp(uv), 1.); return; }
+  if (crt < .5) {
+    vec3 c = samp(uv);
+    if (monSharp > 0.) { float w = 1.5 / 720.;
+      vec3 n = (samp(uv + vec2(w, 0)) + samp(uv - vec2(w, 0)) + samp(uv + vec2(0, w * 1.25)) + samp(uv - vec2(0, w * 1.25))) * .25;
+      c += monSharp * (c - n); }
+    o = vec4(clamp(mon(c), 0., 1.), 1.); return;
+  }
   vec2 cc = uv - .5;
   vec2 q = .5 + cc * (1. + crtCurve * .35 * dot(cc, cc)) * (1. - crtCurve * .04);   // wypukły kineskop
   vec2 e = smoothstep(0., .004, q) * smoothstep(0., .004, 1. - q);                 // zaokrąglone krawędzie
@@ -399,10 +439,13 @@ void main(){
          + (samp(q + vec2(2.*bw, 0)) + samp(q - vec2(2.*bw, 0))) * .1;
   vec3 g = (samp(q + vec2(.007, 0)) + samp(q - vec2(.007, 0)) + samp(q + vec2(0, .009)) + samp(q - vec2(0, .009))
           + samp(q + vec2(.014, .012)) + samp(q - vec2(.014, .012))) / 6.;
+  vec3 n = (samp(q + vec2(3.*bw, 0)) + samp(q - vec2(3.*bw, 0))) * .5;
+  c += monSharp * (c - n);                                                         // wyostrzenie po rozmyciu
   c += g * g * crtGlow * .9;                                                       // poświata luminoforu
+  c = mon(c);
   float lum = dot(c, vec3(.299, .587, .114));
   float s = sin((mod(gl_FragCoord.y, crtLines) + .5) / crtLines * 3.14159);       // ~288 linii (półobraz PAL) na całych pikselach
-  float sl = pow(max(s, 0.), 1.2 + 2.5 * (1. - clamp(lum, 0., 1.)));              // jasna linia = szerszy promień
+  float sl = pow(max(s, 0.), mix(.5, 6., crtGap) * (1. + 1.2 * (1. - clamp(lum, 0., 1.))));  // jasna linia = szerszy promień
   c *= mix(1., sl * 1.3, crtScan);
   float m = mod(floor(gl_FragCoord.x), 3.);                                        // siatka RGB (aperture grille)
   vec3 mk = vec3(1. - crtMask * .55);
@@ -656,6 +699,10 @@ function figHit(i, forceSave = false) {
     figScenes[i] = genObjs.map(o => ({ ...o })); store.set("mxfbFigScenes", JSON.stringify(figScenes));
     renderFig(); flash(figBtns[i]); msg(`Scena figur ${i + 1}: zapisano ${genObjs.length} figur.`); return;
   }
+  figRecall(i);
+}
+function figRecall(i) {
+  if (!figScenes[i]) return;
   genObjs = figScenes[i].map(o => ({ ...o })); renderObjs(); flash(figBtns[i]);
   if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); }
 }
@@ -788,6 +835,10 @@ function sceneHit(i, forceSave = false) {
   if (!media.kind) { msg("Najpierw wczytaj plik wideo albo YouTube."); return; }
   const s = scenes[i];
   if (forceSave || armed || !s) return sceneSave(i);       // puste pole = zapis, jak w samplerze
+  sceneRecall(i);
+}
+function sceneRecall(i) {                    // tylko skok, bez zapisu (używa go też master)
+  const s = scenes[i]; if (!media.kind || !s) return;
   lastYtSeek = 0; lastScrub = performance.now();
   media.seek(s.t); setParam("speed", Math.log2(s.s)); media.play(); flash(sceneBtns[i]);
 }
@@ -852,7 +903,7 @@ document.getElementById("ytCap").onclick = async () => {
 
 // ---------------------------------------------------------------- pętla klatek
 let frame = 0, head = 0, t0 = performance.now(), dispAspect = 4/3, outCrop = 1;
-const CRT_KEYS = ["crt", "crtBlur", "crtScan", "crtMask", "crtCurve", "crtGlow", "crtVig"];
+const CRT_KEYS = ["crt", "crtBlur", "crtScan", "crtMask", "crtCurve", "crtGlow", "crtVig", "crtGap", "monBri", "monCon", "monSat", "monSharp"];
 const US = {}; for (const n of ["sc", "crtLines", ...CRT_KEYS]) US[n] = gl.getUniformLocation(pShow, n);
 function liveScale() {                       // wejście wypełnia kadr (nadmiar ucinany), bez rozciągania
   const src = srcSel.value;
@@ -870,7 +921,7 @@ function step() {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, video); liveW = video.videoWidth; liveH = video.videoHeight;
   }
   if (maskVid && maskVid.readyState >= 2) { gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, maskVid); }
-  mediaTick();
+  mediaTick(); maskTick(); morphTick();
 
   frame++;
   if (!freeze && frame % Math.max(1, V.strobe) === 0) {
@@ -892,7 +943,7 @@ function step() {
   gl.useProgram(pShow);
   gl.uniform2f(US.sc, 1, outCrop);
   for (const k of CRT_KEYS) gl.uniform1f(US[k], V[k]);
-  gl.uniform1f(US.crtLines, Math.max(2, Math.round(cv.height / 288)));          // wysokość linii w pikselach
+  gl.uniform1f(US.crtLines, Math.max(2, Math.round(cv.height / 288 * V.crtLineW)));   // wysokość linii w pikselach
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ring[head]);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -962,8 +1013,11 @@ freezeBtn.onclick = toggleFreeze;
 function runAct(a) {
   if (a.startsWith("scene")) return sceneHit(+a.slice(5));
   if (/^fig\d$/.test(a)) return figHit(+a.slice(3));
+  if (/^mask\d$/.test(a)) return maskBank.hit(+a.slice(4));
+  if (/^pre\d$/.test(a)) return presetBank.hit(+a.slice(3));
+  if (/^master\d$/.test(a)) return masterHit(+a.slice(6));
   ({ play: () => media.toggle(), clear: clearLoop, freeze: toggleFreeze, rec: toggleRec, arm: () => toggleArm(),
-     crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, presNext: nextPreset, gen: () => { randomGen(); renderObjs(); if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); } } })[a]?.();
+     mplay: maskToggle, crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, presNext: nextPreset, gen: () => { randomGen(); renderObjs(); if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); } } })[a]?.();
 }
 refreshActMarks();
 
@@ -1001,24 +1055,151 @@ cv.addEventListener("click", e => {
 });
 
 // ---------------------------------------------------------------- maska wipe z obrazu albo wideo
-let hasMask = false, maskVid = null, maskURL = null;
+let hasMask = false, maskVid = null, maskURL = null, maskKey = null;
 document.getElementById("maskFile").onchange = e => {
   const f = e.target.files[0]; if (!f) return;
   if (maskURL) URL.revokeObjectURL(maskURL);
   if (maskVid) { maskVid.pause(); maskVid = null; }
-  maskURL = URL.createObjectURL(f);
+  maskURL = URL.createObjectURL(f); maskKey = f.type.startsWith("video/") ? f.name + ":" + f.size : null;
   const done = () => { hasMask = true; setParam("wipeShape", 10); setParam("mode", 2);
     msg("Maska wczytana. Ruszaj „Wipe (pozycja)”: ciemne miejsca maski przechodzą w pętlę pierwsze, jasne ostatnie."); };
   if (f.type.startsWith("video/")) {
     maskVid = document.createElement("video"); maskVid.muted = true; maskVid.loop = true; maskVid.playsInline = true;
-    maskVid.src = maskURL; maskVid.play().then(done, () => msg("Nie udało się odtworzyć wideo maski."));
+    maskVid.src = maskURL; maskVid.playbackRate = 2 ** V.mspeed; maskVid.addEventListener("seeked", flushMaskSeek);
+    maskVid.play().then(done, () => msg("Nie udało się odtworzyć wideo maski."));
   } else {
     const img = new Image();
     img.onload = () => { gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); done(); };
     img.onerror = () => msg("Nie udało się wczytać obrazu maski.");
     img.src = maskURL;
   }
+  loadMaskScenes();
 };
+// ---------------------------------------------------------------- banki 8 pól (sceny maski, sceny całości)
+// Puste pole = zapis, pełne = przywołanie, Shift+klik = nadpisz, prawy klik = wyczyść.
+function makeBank(el, prefix, o) {
+  el.innerHTML = Array.from({ length: 8 }, (_, i) =>
+    `<div class="sc"><button class="scene" data-i="${i}"><b>${i + 1}</b><small>—</small></button><button class="learn" data-act="${prefix}${i}" title="MIDI learn">●</button></div>`).join("");
+  const btns = [...el.querySelectorAll(".scene")];
+  const bank = {
+    render() { btns.forEach((b, i) => { b.classList.toggle("set", o.has(i)); b.querySelector("small").textContent = o.label(i); }); },
+    hit(i, force = false) {
+      if (force || !o.has(i)) { if (o.save(i) !== false) { bank.render(); flash(btns[i]); } return; }
+      bank.recall(i);
+    },
+    recall(i) { if (o.has(i)) { o.recall(i); flash(btns[i]); } },
+  };
+  btns.forEach((b, i) => {
+    b.onclick = e => bank.hit(i, e.shiftKey);
+    b.oncontextmenu = e => { e.preventDefault(); o.clear(i); bank.render(); };
+  });
+  bank.render();
+  return bank;
+}
+
+// ---------------------------------------------------------------- maska wideo: transport (pozycja, prędkość)
+let mPending = null, mLastScrub = 0, mScrubbing = false;
+const mtmEl = document.getElementById("mtm");
+function maskDur() { return maskVid && isFinite(maskVid.duration) ? maskVid.duration : 0; }
+function flushMaskSeek() {
+  if (mPending == null || !maskVid || maskVid.seeking) return;
+  maskVid.currentTime = mPending; mPending = null;
+}
+function maskSeek(t) { const d = maskDur(); if (!d) return; mPending = Math.max(0, Math.min(t, d - .05)); flushMaskSeek(); }
+function maskToggle() { if (!maskVid) { msg("Najpierw wczytaj maskę wideo."); return; } maskVid.paused ? maskVid.play().catch(() => {}) : maskVid.pause(); }
+document.getElementById("mplay").onclick = maskToggle;
+FMT.mpos = v => fmtTime(v * maskDur());
+HOOK.mpos = () => { mLastScrub = performance.now(); maskSeek(V.mpos * maskDur()); };
+HOOK.mspeed = () => { if (maskVid) maskVid.playbackRate = 2 ** V.mspeed; };
+inputs.mpos.inp.addEventListener("pointerdown", () => mScrubbing = true);
+addEventListener("pointerup", () => { if (mScrubbing) { mScrubbing = false; mLastScrub = performance.now(); } });
+function maskTick() {
+  const d = maskDur();
+  if (!d) { mtmEl.textContent = "--:--"; return; }
+  const t = maskVid.currentTime;
+  mtmEl.textContent = `${fmtTime(t)} / ${fmtTime(d)}${maskVid.paused ? " ⏸" : ""}`;
+  if (!mScrubbing && performance.now() - mLastScrub > 400) { inputs.mpos.inp.value = t / d; inputs.mpos.upd(); }
+}
+
+// sceny maski wideo: moment startu + prędkość, osobno dla każdego pliku maski
+let maskScenes = Array(8).fill(null);
+function loadMaskScenes() {
+  maskScenes = Array(8).fill(null);
+  if (maskKey) { try { JSON.parse(store.get("mxfbMaskScenes:" + maskKey) || "[]").slice(0, 8).forEach((x, i) => maskScenes[i] = x); } catch (e) {} }
+  maskBank.render();
+}
+function saveMaskScenes() { if (maskKey) store.set("mxfbMaskScenes:" + maskKey, JSON.stringify(maskScenes)); }
+const maskBank = makeBank(document.getElementById("maskScenes"), "mask", {
+  has: i => !!maskScenes[i],
+  label: i => maskScenes[i] ? `${fmtTime(maskScenes[i].t)} ${maskScenes[i].s.toFixed(2)}×` : "—",
+  save(i) {
+    if (!maskVid) { msg("Sceny maski działają z maską wideo (wczytaj plik wideo jako maskę)."); return false; }
+    maskScenes[i] = { t: maskVid.currentTime, s: 2 ** V.mspeed }; saveMaskScenes();
+    msg(`Scena maski ${i + 1}: ${fmtTime(maskScenes[i].t)}, ${maskScenes[i].s.toFixed(2)}×`);
+  },
+  recall(i) {
+    if (!maskVid) return;
+    const s = maskScenes[i]; mLastScrub = performance.now();
+    maskSeek(s.t); setParam("mspeed", Math.log2(s.s)); maskVid.play().catch(() => {});
+  },
+  clear(i) { maskScenes[i] = null; saveMaskScenes(); },
+});
+
+// ---------------------------------------------------------------- sceny całości z morphem
+const SCENE_EXCL = ["pos", "speed", "mpos", "mspeed", "morph"];
+let presetSlots = Array(8).fill(null);
+try { JSON.parse(store.get("mxfbScenePresets") || "[]").slice(0, 8).forEach((x, i) => presetSlots[i] = x && typeof x === "object" ? x : null); } catch (e) {}
+function startMorph(target) {
+  const dur = V.morph * 1000, to = {}, from = {};
+  for (const k in target) {
+    if (!inputs[k] || SCENE_EXCL.includes(k) || typeof target[k] !== "number") continue;
+    if (!dur || inputs[k].st >= 1) { setParam(k, target[k]); continue; }   // przełączniki zmieniają się od razu
+    if (target[k] !== V[k]) { from[k] = V[k]; to[k] = target[k]; }
+  }
+  morph = dur && Object.keys(to).length ? { t0: performance.now(), dur, from, to } : null;
+}
+function morphTick() {
+  if (!morph) return;
+  const a = Math.min(1, (performance.now() - morph.t0) / morph.dur), e = a * a * (3 - 2 * a);
+  for (const k in morph.to) setParam(k, morph.from[k] + (morph.to[k] - morph.from[k]) * e);
+  if (a >= 1) morph = null;
+}
+const presetBank = makeBank(document.getElementById("presetScenes"), "pre", {
+  has: i => !!presetSlots[i],
+  label: i => presetSlots[i] ? (MODES[presetSlots[i].mode] || "zapis.") : "—",
+  save(i) {
+    const o = {}; for (const [k] of P) if (!SCENE_EXCL.includes(k)) o[k] = V[k];
+    presetSlots[i] = o; store.set("mxfbScenePresets", JSON.stringify(presetSlots)); msg(`Scena ${i + 1}: zapisano wszystkie suwaki.`);
+  },
+  recall(i) { startMorph(presetSlots[i]); },
+  clear(i) { presetSlots[i] = null; store.set("mxfbScenePresets", JSON.stringify(presetSlots)); },
+});
+
+// ---------------------------------------------------------------- master 1–8
+// Nic nie zapisuje: odpala pole N w każdym zestawie z zaznaczonym „sync z masterem”.
+let sync = {};
+try { sync = JSON.parse(store.get("mxfbSync") || "{}") || {}; } catch (e) {}
+document.querySelectorAll("input.sync").forEach(c => {
+  c.checked = !!sync[c.dataset.set];
+  c.onchange = () => { document.querySelectorAll(`input.sync[data-set="${c.dataset.set}"]`).forEach(x => x.checked = c.checked);
+    sync[c.dataset.set] = c.checked; store.set("mxfbSync", JSON.stringify(sync)); };
+});
+const masterEl = document.getElementById("masters");
+masterEl.innerHTML = Array.from({ length: 8 }, (_, i) =>
+  `<div class="sc"><button class="scene" data-i="${i}"><b>M${i + 1}</b><small>master</small></button><button class="learn" data-act="master${i}" title="MIDI learn">●</button></div>`).join("");
+const masterBtns = [...masterEl.querySelectorAll(".scene")];
+function masterHit(i) {
+  const on = Object.keys(sync).filter(k => sync[k]);
+  if (!on.length) { msg("Zaznacz „sync z masterem” przy którymś zestawie (wideo, maska, sceny, figury)."); return; }
+  if (sync.preset) presetBank.recall(i);
+  if (sync.video) sceneRecall(i);
+  if (sync.mask) maskBank.recall(i);
+  if (sync.fig) figRecall(i);
+  flash(masterBtns[i]);
+}
+masterBtns.forEach((b, i) => b.onclick = () => masterHit(i));
+refreshActMarks();
+
 document.getElementById("reset").onclick = clearLoop;
 document.getElementById("genRand").onclick = () => runAct("gen");
 const goFull = () => { try { viewEl.requestFullscreen()?.catch(() => {}); } catch(e){} };
@@ -1046,7 +1227,7 @@ document.getElementById("rand").onclick = () => {
   setParam("wipeInv", Math.random() < .5 ? 0 : 1);
   setParam("joyX", (Math.random() * 2 - 1) * .4); setParam("joyY", (Math.random() * 2 - 1) * .4);
 };
-const FILM_KEYS = ["pos", "speed"];
+const FILM_KEYS = ["pos", "speed", "mpos", "mspeed", "morph"];
 document.getElementById("save").onclick = () => store.set("mxfbPreset", JSON.stringify(V));
 document.getElementById("load").onclick = () => {
   let s = {}; try { s = JSON.parse(store.get("mxfbPreset") || "{}"); } catch(e){}

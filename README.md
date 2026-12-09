@@ -129,6 +129,33 @@ Emulacja kineskopu: rozmycie jak w PAL, scanlines (około 288 linii, jak półob
 wypukłość ekranu, poświata luminoforu i winieta. Włączasz suwakiem „CRT wł/wył” albo klawiszem `C`.
 CRT działa tylko na tym, co widzisz i nagrywasz. Nie wraca do pętli feedbacku.
 
+- **Grubość linii** (0,5–4) skaluje rozstaw scanlines. Na ekranie 1920 i większym ustaw 2–3.
+- **Przerwa między liniami** (0–1) określa, jak ciemna i ostra jest szczelina między liniami.
+- **Ustawienia monitora**: jasność, kontrast, saturacja i wyostrzenie po rozmyciu PAL.
+  Działają też przy wyłączonym CRT.
+
+### Sceny całego obrazu i morph
+
+Sekcja „Sceny (cały obraz)” to 8 presetów wszystkich suwaków (bez pozycji i prędkości filmu i maski).
+Klik w puste pole zapisuje, w pełne przywołuje, `Shift`+klik nadpisuje, prawy klik czyści.
+**Morph [s]** to czas płynnego przejścia. Przełączniki (tryb, kształt wipe, CRT itd.) zmieniają się od razu,
+a reszta suwaków przechodzi płynnie. Ruszenie suwaka w trakcie przejścia przerywa morph tylko dla niego.
+Pady MIDI: nuty 60–67.
+
+### Sceny maski wideo
+
+Gdy maską jest plik wideo, ma ona własny transport (play/pauza, pozycja, prędkość) i 8 scen
+(moment + prędkość), działających tak samo jak sceny filmu. Sceny zapamiętują się osobno dla każdego pliku.
+Pady MIDI: nuty 52–59.
+
+### Master 1–8
+
+Master niczego nie zapisuje. Przycisk **M*n*** odpala pole *n* we wszystkich zestawach, które mają zaznaczone
+**sync z masterem**: sceny filmu, figury, sceny maski, sceny całego obrazu. Na przykład przy sync dla filmu
+i sceny całości M1 odpala scenę filmu 1 i scenę 1 (z morphem). Pady MIDI: nuty 68–75.
+
+Domyślna mapa nut: 36–43 film, 44–51 figury, 52–59 maska, 60–67 sceny całości, 68–75 master.
+
 **MIDI CC:** kliknij kropkę ● przy suwaku, a potem rusz gałką w kontrolerze. Kropka zmieni kolor
 na zielony. Przypisania zapamiętują się w przeglądarce. Web MIDI działa w Chrome i Edge, ale nie w Safari.
 
