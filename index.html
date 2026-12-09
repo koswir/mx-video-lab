@@ -105,9 +105,11 @@
     <div><button id="pick" title="Kliknij, a potem kliknij w obraz: pobiera kolor z wejścia i włącza chroma key">🎯 Pipeta</button>
       <input type="color" id="keyCol" value="#00ff00" title="Kolor chroma key"> <span id="keyHex">#00ff00</span></div>
   </div>
-  <div>
-    <button id="save">Zapisz preset</button><button id="load">Wczytaj</button>
-  </div>
+  <h2>Preset i projekt (plik)</h2>
+  <div class="note" style="margin-top:0"><b>Preset</b> = same suwaki. <b>Projekt</b> = wszystko: suwaki, wszystkie sceny (klipów, masek, figur, całego obrazu), figury, zestawy figur, sync z masterem, kolor klucza i mapa MIDI. Same pliki wideo i masek nie wchodzą do projektu.</div>
+  <div><button id="pfPreset" title="Pobierz aktualne suwaki jako plik .json">Preset → plik</button><button id="pfProject" title="Pobierz cały projekt jako plik .json">Projekt → plik</button>
+    <label><button id="pfImpBtn" type="button">Wczytaj z pliku…</button><input type="file" id="pfImp" accept=".json,application/json" hidden></label></div>
+  <div><button id="save" title="Zapisuje suwaki tylko w tej przeglądarce">Szybki zapis</button><button id="load">Szybkie wczytanie</button></div>
   <div class="note">
     Kropka przy suwaku = MIDI learn: kliknij, potem rusz gałką w kontrolerze.<br>
     Pady MIDI: 36–43 sceny klipów, 44–51 figury, 52–59 maski, 60–67 sceny całości, 68–75 master. Kropką ● przy przycisku przypiszesz inną nutę lub CC.<br>
@@ -1457,10 +1459,59 @@ document.getElementById("rand").onclick = () => {
   setParam("joyX", (Math.random() * 2 - 1) * .4); setParam("joyY", (Math.random() * 2 - 1) * .4);
 };
 const FILM_KEYS = ["pos", "speed", "mpos", "mspeed", "morph"];
-document.getElementById("save").onclick = () => store.set("mxfbPreset", JSON.stringify(V));
+document.getElementById("save").onclick = () => { store.set("mxfbPreset", JSON.stringify(V)); msg("Suwaki zapisane w przeglądarce (do pliku: „Preset → plik”)."); };
 document.getElementById("load").onclick = () => {
   let s = {}; try { s = JSON.parse(store.get("mxfbPreset") || "{}"); } catch(e){}
-  for (const k in s) if (inputs[k] && !FILM_KEYS.includes(k)) setParam(k, s[k]);
+  morph = null; for (const k in s) if (inputs[k] && !FILM_KEYS.includes(k)) setParam(k, s[k]);
+  msg("Wczytano szybki zapis.");
+};
+
+// ---------------------------------------------------------------- preset / projekt w pliku .json
+function sliderSnap() { const o = {}; for (const [k] of P) if (!FILM_KEYS.includes(k)) o[k] = +V[k].toFixed(5); return o; }
+function downloadJSON(obj, name) {
+  const blob = new Blob([JSON.stringify(obj, null, 1)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); try { a.click(); } catch (e) {} a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+document.getElementById("pfPreset").onclick = () => downloadJSON({ format: "mx-video-lab preset", version: 1, sliders: sliderSnap() }, `mx-preset-${stamp()}.json`);
+document.getElementById("pfProject").onclick = () => downloadJSON({
+  format: "mx-video-lab project", version: 1, sliders: sliderSnap(),
+  shapes: genObjs, scenePresets: presetSlots, clipScenes: scenes, maskScenes, figScenes, shapePresets,
+  sync, keyColor: keyIn.value, midi: midiMapObj("projekt"),
+}, `mx-projekt-${stamp()}.json`);
+const isNum = x => typeof x === "number" && isFinite(x);
+const okScene = x => x && typeof x.k === "string" && isNum(x.t) && isNum(x.s) && x.s > 0 ? { k: x.k, t: x.t, s: x.s } : null;
+const okSliders = x => { if (!x || typeof x !== "object") return null; const o = {}; for (const k in x) if (inputs[k] && isNum(x[k])) o[k] = x[k]; return o; };
+const fill8 = (dst, src, f) => { if (!Array.isArray(src)) return false; for (let i = 0; i < 8; i++) dst[i] = src[i] ? f(src[i]) : null; return true; };
+function applyProject(d) {
+  if (!d || typeof d !== "object" || !d.sliders && !d.clipScenes && !d.scenePresets) throw new Error("to nie jest plik presetu ani projektu MX lab");
+  const done = [];
+  const sl = okSliders(d.sliders);
+  if (sl) { morph = null; for (const k in sl) if (!FILM_KEYS.includes(k)) setParam(k, sl[k]); done.push("suwaki"); }
+  if (Array.isArray(d.shapes)) { genObjs = cleanObjs(d.shapes); renderObjs(); done.push("figury"); }
+  if (fill8(presetSlots, d.scenePresets, okSliders)) { store.set("mxfbScenePresets", JSON.stringify(presetSlots)); presetBank.render(); done.push("sceny całości"); }
+  if (fill8(scenes, d.clipScenes, okScene)) { saveScenes(); renderScenes(); done.push("sceny klipów"); }
+  if (fill8(maskScenes, d.maskScenes, okScene)) { saveMaskScenes(); maskBank.render(); done.push("sceny masek"); }
+  if (fill8(figScenes, d.figScenes, cleanObjs)) { store.set("mxfbFigScenes", JSON.stringify(figScenes)); renderFig(); done.push("sceny figur"); }
+  if (d.shapePresets && typeof d.shapePresets === "object") {
+    for (const k in d.shapePresets) shapePresets[String(k).slice(0, 60)] = cleanObjs(d.shapePresets[k]);
+    savePresets(); renderPresets(); done.push("zestawy figur");
+  }
+  if (d.sync && typeof d.sync === "object") {
+    sync = {}; document.querySelectorAll("input.sync").forEach(c => { c.checked = !!d.sync[c.dataset.set]; sync[c.dataset.set] = c.checked; });
+    store.set("mxfbSync", JSON.stringify(sync)); done.push("sync");
+  }
+  if (/^#[0-9a-f]{6}$/i.test(d.keyColor || "")) setKey(d.keyColor);
+  if (d.midi && (d.midi.controls?.length || d.midi.buttons?.length) && confirm("Projekt zawiera mapę MIDI. Wczytać ją też? (Zastąpi Twoje obecne przypisania.)")) {
+    applyMidiMap(d.midi); done.push("mapa MIDI");
+  }
+  return done;
+}
+document.getElementById("pfImpBtn").onclick = () => document.getElementById("pfImp").click();
+document.getElementById("pfImp").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; e.target.value = "";
+  try { const r = applyProject(JSON.parse(await f.text())); msg(`Wczytano „${f.name}”: ${r.join(", ") || "nic"}.`); }
+  catch (err) { msg("Nie udało się wczytać pliku: " + err.message); }
 };
 addEventListener("keydown", e => {
   const tg = e.target;

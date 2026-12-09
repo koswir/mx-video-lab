@@ -168,6 +168,23 @@ i sceny całości M1 odpala scenę filmu 1 i scenę 1 (z morphem). Pady MIDI: nu
 
 Domyślna mapa nut: 36–43 film, 44–51 figury, 52–59 maska, 60–67 sceny całości, 68–75 master.
 
+### Preset i projekt w pliku
+
+Sekcja **Preset i projekt (plik)** w zakładce Mikser:
+
+- **Preset → plik**: same suwaki, w pliku `.json`.
+- **Projekt → plik**: wszystko naraz:
+  - suwaki
+  - sceny klipów, masek, figur i całego obrazu
+  - figury generatora i zestawy figur
+  - sync z masterem
+  - kolor klucza
+  - mapa MIDI
+- **Wczytaj z pliku…**: przyjmuje i preset, i projekt. Jeśli w projekcie jest mapa MIDI, strona zapyta, czy ją też wczytać.
+- **Szybki zapis / Szybkie wczytanie**: jeden zapis suwaków w przeglądarce, bez pliku.
+
+Same pliki wideo i masek nie są w projekcie. Po wczytaniu projektu dodaj je w zakładce Klipy, a sceny je rozpoznają.
+
 ### Mapa MIDI (zapis, plik .json)
 
 Sekcja **Mapa MIDI** na dole zakładki Mikser. Mapa to wszystkie przypisania: która nuta albo CC odpala
