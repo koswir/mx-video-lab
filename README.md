@@ -204,6 +204,12 @@ klip w ruchomą gwiazdę na tle pętli.
 - **Figury**: edytor figur generatora i ich sceny.
 - **CRT**: emulacja kineskopu i ustawienia monitora.
 
+### Przewijanie o klatki
+
+Pod Play / pauza są przyciski **◀ 30, ◀ 10, ◀ 1, 1 ▶, 10 ▶, 30 ▶**: skok o 1, 10 albo 30 klatek w tył lub w przód.
+Z klawiatury: **← →** to 1 klatka, z **Shift** 10, z **Alt** 30. Działa w pauzie (krok po klatce) i w trakcie odtwarzania.
+Liczba klatek na sekundę jest mierzona z odtwarzania klipu i widać ją obok przycisków. Zanim się zmierzy, przyjmowane jest 25.
+
 ### Pętla klipu (IN / OUT) z przenikaniem
 
 Pod suwakami pozycji i prędkości w zakładce Klipy:

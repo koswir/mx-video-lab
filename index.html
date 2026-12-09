@@ -46,6 +46,7 @@
   .li b { color:#888; width:22px; } .li span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .li.on { border-color:#4c8; background:#1b2a20; } .li button { margin:0; padding:0 6px; }
   .tabs button { padding:5px 2px; }
+  .steps button { padding:2px 6px; min-width:38px; }
   .lpt { color:#aaa; font-variant-numeric:tabular-nums; margin:0 6px 0 2px; }
   label.ck { display:inline-flex; gap:4px; align-items:center; color:#aaa; margin:2px 0; }
   #masters .scene { border-color:#555; }
@@ -157,6 +158,7 @@
   <h2>Transport i sceny klipów</h2>
   <canvas class="thumb" id="clipThumb" title="Podgląd wejścia (bez efektów)"></canvas>
   <div><button id="play">⏯ Play / pauza</button><button class="learn" data-act="play" title="MIDI learn">●</button> <span id="tm">--:--</span></div>
+  <div class="steps" title="Przewijanie o klatki (strzałki ← →: 1 klatka, z Shift: 10, z Alt: 30)"><button data-st="-30">◀ 30</button><button data-st="-10">◀ 10</button><button data-st="-1">◀ 1</button><button data-st="1">1 ▶</button><button data-st="10">10 ▶</button><button data-st="30">30 ▶</button> <span id="fpsT" class="lpt"></span></div>
   <div id="filmSliders"></div>
   <div><button id="lpIn" title="Punkt IN = aktualne miejsce klipu">[ IN</button><button class="learn" data-act="loopIn" title="MIDI learn">●</button><span id="lpInT" class="lpt">--</span>
     <button id="lpOut" title="Punkt OUT = aktualne miejsce klipu (włącza pętlę)">OUT ]</button><button class="learn" data-act="loopOut" title="MIDI learn">●</button><span id="lpOutT" class="lpt">--</span>
@@ -940,7 +942,7 @@ function setMedia(kind) {
   if (kind !== "file") clipStart = null;
   renderClips(); renderScenes(); loopCancel(); renderLoop();
 }
-const tmEl = document.getElementById("tm");
+const tmEl = document.getElementById("tm"), fpsEl = document.getElementById("fpsT");
 function mediaTick() {
   flushSeek();
   const d = media.dur();
@@ -948,9 +950,33 @@ function mediaTick() {
   const t = media.time();
   loopTick(t);
   tmEl.textContent = `${fmtTime(t)} / ${fmtTime(d)}${media.playing() ? "" : " ⏸"}`;
+  fpsEl.textContent = media.kind === "file" ? clipFps + " kl/s" : "";
   if (!scrubbing && performance.now() - lastScrub > 400) { inputs.pos.inp.value = t / d; inputs.pos.upd(); }
 }
 document.getElementById("play").onclick = () => media.toggle();
+
+// przewijanie o klatki: liczba klatek na sekundę mierzona z odtwarzania (domyślnie 25, PAL)
+let clipFps = 25;
+(function fpsProbe() {
+  if (!video.requestVideoFrameCallback) return;
+  let last = null, est = [];
+  const cb = (now, m) => {
+    if (last && m.presentedFrames - last.f === 1 && video.playbackRate === 1) {
+      const dt = m.mediaTime - last.t;
+      if (dt > 1 / 121 && dt < .2) { est.push(dt); if (est.length > 30) est.shift();
+        const med = [...est].sort((a, b) => a - b)[est.length >> 1]; clipFps = Math.round(1 / med); }
+    }
+    last = { t: m.mediaTime, f: m.presentedFrames }; video.requestVideoFrameCallback(cb);
+  };
+  video.requestVideoFrameCallback(cb);
+})();
+function stepFrames(n) {
+  if (!media.kind) { msg("Najpierw wczytaj klip (zakładka Klipy)."); return; }
+  lastScrub = performance.now(); lastYtSeek = 0;
+  const base = pendingSeek ?? media.time();
+  media.seek(base + n / clipFps);
+}
+document.querySelectorAll(".steps button").forEach(b => b.onclick = () => stepFrames(+b.dataset.st));
 
 // ---------------------------------------------------------------- pętla klipu IN–OUT z przenikaniem
 // Punkty pamiętane osobno dla każdego klipu (i filmu YouTube). Przenikanie: druga kopia klipu (clipB) czeka
@@ -994,7 +1020,11 @@ function loopTick(t) {
     if (clipXf.phase === "fade" && performance.now() - clipXf.t0 >= clipXf.dur) {
       clipXf.phase = "hand";                 // przejęcie: główny odtwarzacz skacze tam, gdzie jest kopia
       const target = clipB.currentTime + .12 * video.playbackRate;
-      video.addEventListener("seeked", () => { clipXf = null; clipB.pause(); loopPrevT = null; loopPrime(); }, { once: true });
+      const xf = clipXf, finish = () => { if (clipXf !== xf) return; clipXf = null; clipB.pause(); loopPrevT = null; loopPrime(); };
+      video.addEventListener("seeked", () => {          // kopia zostaje na ekranie, aż główny odtwarzacz pokaże nową klatkę
+        if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(() => video.requestVideoFrameCallback(finish));
+        else setTimeout(finish, 80);
+      }, { once: true });
       video.currentTime = target;
     }
     return;
@@ -1752,6 +1782,9 @@ addEventListener("keydown", e => {
   const tg = e.target;
   if ((tg.tagName === "INPUT" && tg.type !== "range") || tg.tagName === "SELECT") return;
   if (e.code === "Space") { e.preventDefault(); media.toggle(); return; }
+  if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && tg.type !== "range") {
+    e.preventDefault(); const n = e.altKey ? 30 : e.shiftKey ? 10 : 1; stepFrames(e.key === "ArrowLeft" ? -n : n); return;
+  }
   const dg = /^Digit([1-8])$/.exec(e.code);
   if (dg) { sceneHit(+dg[1] - 1, e.shiftKey); return; }
   const k = e.key.toLowerCase();
