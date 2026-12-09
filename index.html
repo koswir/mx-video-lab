@@ -25,11 +25,13 @@
   #rec.on { background:#d22; color:#fff; }
   #recLinks a { display:block; color:#8cf; margin:3px 0; word-break:break-all; }
   #msg { color:#fc6; font-size:11px; margin-top:6px; min-height:1em; }
+  #pick.on { background:#f80; color:#000; } #view.picking canvas { cursor:crosshair; }
+  #keyCol { width:34px; height:22px; padding:0; border:1px solid #333; background:#222; vertical-align:middle; }
   input[type=text] { background:#222; color:#ddd; border:1px solid #333; border-radius:3px; padding:3px 6px; font:inherit; }
   #ui { width:300px; overflow-y:auto; padding:10px 12px; background:#111; border-left:1px solid #222; }
   h1 { font-size:13px; margin:0 0 8px; }
   h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#888; margin:14px 0 4px; }
-  .row { display:grid; grid-template-columns:96px 1fr 46px 18px; gap:4px; align-items:center; margin:3px 0; }
+  .row { display:grid; grid-template-columns:96px 1fr 52px 18px; gap:4px; align-items:center; margin:3px 0; }
   .row input[type=range] { width:100%; }
   .row span { text-align:right; font-variant-numeric:tabular-nums; color:#aaa; }
   .learn { all:unset; cursor:pointer; color:#666; text-align:center; font-size:10px; }
@@ -75,14 +77,19 @@
   <h2>Nagrywanie</h2>
   <div><button id="rec">● Nagrywaj</button><button class="learn" data-act="rec" title="MIDI learn">●</button> <span id="recInfo"></span></div>
   <div id="recLinks"></div>
-  <div id="sliders"></div>
+  <div id="sliders">
+    <h2>Klucz i maska</h2>
+    <div><button id="pick" title="Kliknij, a potem kliknij w obraz: pobiera kolor z wejścia i włącza chroma key">🎯 Pipeta</button>
+      <input type="color" id="keyCol" value="#00ff00" title="Kolor chroma key"> <span id="keyHex">#00ff00</span></div>
+    <div><label>Maska wipe (obraz / wideo): <input type="file" id="maskFile" accept="image/*,video/*" style="width:150px"></label></div>
+  </div>
   <div>
     <button id="save">Zapisz preset</button><button id="load">Wczytaj</button>
   </div>
   <div class="note">
     Kropka przy suwaku = MIDI learn: kliknij, potem rusz gałką w kontrolerze.<br>
     Sceny: puste pole = zapis, pełne = skok. Shift+klik albo „✎” = nadpisz, prawy klik = wyczyść. Pady MIDI: nuty 36–43 (C1–G1) to sceny 1–8, a kropką ● przy przycisku przypiszesz inną nutę lub CC.<br>
-    Skróty: <b>Spacja</b> play/pauza, <b>1–8</b> sceny (<b>Shift</b> = zapis), <b>N</b> nagrywanie, <b>C</b> CRT, <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
+    Skróty: <b>Spacja</b> play/pauza, <b>1–8</b> sceny (<b>Shift</b> = zapis), <b>N</b> nagrywanie, <b>C</b> CRT, <b>P</b> pipeta, <b>F</b> pełny ekran, <b>A</b> proporcje, <b>R</b> wyczyść, <b>S</b> freeze, <b>H</b> ukryj panel. Dwuklik na suwaku: wartość domyślna.
   </div>
   <div class="note" id="midi">MIDI: …</div>
 </div>
@@ -95,10 +102,20 @@ const P = [
   // [klucz, etykieta, min, max, domyślna, krok, grupa, krzywa]
   // krzywa = wykładnik: suwak jest bardzo czuły tylko na końcach, a koło środka (zero) daje drobne zmiany
   ["fb",     "Feedback (dźwignia)", 0, 1,   .92, .001, "Mikser"],
-  ["mode",   "Tryb 0mix 1key 2wipe",0, 2,   0,   1,    "Mikser"],
+  ["mode",   "Tryb",                0, 4,   0,   1,    "Mikser"],   // 0 mix, 1 luma key, 2 wipe, 3 luma key odwr., 4 chroma key
   ["keyLo",  "Key level LOWER",     0, 1,   .35, .001, "Mikser"],
   ["keyHi",  "Key level UPPER",     0, 1,   .55, .001, "Mikser"],
-  ["wipe",   "Wipe (koło)",         0, 1,   .5,  .001, "Mikser"],
+  ["wipe",   "Wipe (pozycja)",      0, 1,   .5,  .001, "Mikser"],
+  ["wipeShape","Kształt wipe",      0, 10,  0,   1,    "Mikser"],
+  ["wipeSoft","Miękkość krawędzi",  0, .3,  0,   .001, "Mikser"],
+  ["wipeInv", "Odwróć wipe",        0, 1,   0,   1,    "Mikser"],
+  ["ckTol",  "Chroma: tolerancja",  0, 1,   .25, .001, "Mikser"],
+  ["ckSoft", "Chroma: miękkość",    0, 1,   .1,  .001, "Mikser"],
+  ["inBri",  "Jasność",           -.5, .5,  0,   .001, "Korekcja wejścia"],
+  ["inCon",  "Kontrast",            0, 2,   1,   .001, "Korekcja wejścia"],
+  ["inSat",  "Nasycenie",           0, 3,   1,   .001, "Korekcja wejścia"],
+  ["inGam",  "Gamma",              .4, 2.5, 1,   .001, "Korekcja wejścia"],
+  ["inHue",  "Odcień [°]",       -180, 180, 0,   .1,   "Korekcja wejścia"],
   ["joyX",   "Joystick X",         -1, 1,   0,   .001, "Mikser"],
   ["joyY",   "Joystick Y",         -1, 1,   0,   .001, "Mikser"],
   ["gain",   "Wzmocnienie Y",       .8, 1.25,1.03,.001,"Tor analogowy"],
@@ -133,7 +150,9 @@ let freeze = false;
 
 // ---------------------------------------------------------------- UI
 const sl = document.getElementById("sliders"), inputs = {};
-const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×" };
+const MODES = ["mix", "luma key", "wipe", "key odwr.", "chroma"];
+const SHAPES = ["koło", "kwadrat", "romb", "gwiazda", "krzyż", "poziomy", "pionowy", "ukos", "żaluzje", "zegar", "maska"];
+const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mode: v => MODES[v], wipeShape: v => SHAPES[v] };
 let grp = "";
 for (const [k, lab, mn, mx, d, st, g, curve] of P) {
   const box = g === "Film" ? document.getElementById("filmSliders") : sl;
@@ -231,6 +250,9 @@ uniform float fb, mode, keyLo, keyHi, wipe, joyX, joyY;
 uniform float gain, lift, sat, hue, sharp, cdel, noise;
 uniform float dx, dy, zoom, rot, digi, paint, mosaic, nega, t, aspect;
 uniform vec2 liveScale;
+uniform float wipeShape, wipeSoft, wipeInv, ckTol, ckSoft, inBri, inCon, inSat, inGam, inHue, hasMask, pick;
+uniform vec3 keyCol;
+uniform sampler2D uMask;
 
 const mat3 toYUV = mat3(.299,-.14713,.615, .587,-.28886,-.51499, .114,.436,-.10001);
 const mat3 toRGB = mat3(1.,1.,1., 0.,-.39465,2.03211, 1.13983,-.58060,0.);
@@ -242,6 +264,35 @@ vec2 geom(vec2 q){                         // timing: przesunięcie, skala, obr�
   c.x /= aspect; return c + .5 - vec2(dx/res.x, dy/res.y);
 }
 vec3 yuvAt(vec2 q){ return toYUV * texture(uLoop, q).rgb; }
+
+vec3 enhance(vec3 c){                      // korekcja wejścia: gamma, jasność, kontrast, nasycenie, odcień
+  c = pow(max(c, 0.), vec3(1. / inGam));
+  vec3 y = toYUV * c;
+  y.x = (y.x - .5) * inCon + .5 + inBri;
+  float a = radians(inHue);
+  y.yz = mat2(cos(a), sin(a), -sin(a), cos(a)) * y.yz * inSat;
+  return clamp(toRGB * y, 0., 1.);
+}
+
+float wipeMask(vec2 p){                    // 1 = wejście na żywo, 0 = pętla
+  vec2 j = vec2(joyX, joyY) * .5;
+  vec2 c = p - .5 - j; c.x *= aspect;
+  float s = floor(wipeShape + .5), d;
+  if (s < .5)      d = length(c) / .95;                                   // koło
+  else if (s < 1.5) d = max(abs(c.x), abs(c.y)) / .7;                     // kwadrat
+  else if (s < 2.5) d = (abs(c.x) + abs(c.y)) / 1.25;                     // romb
+  else if (s < 3.5) d = length(c) * (1. + .45 * cos(5. * atan(c.y, c.x) - 1.5708)) / 1.15;  // gwiazda
+  else if (s < 4.5) d = min(abs(c.x), abs(c.y)) / .55;                    // krzyż
+  else if (s < 5.5) d = p.x - j.x;                                        // poziomy (od lewej)
+  else if (s < 6.5) d = 1. - p.y + j.y;                                   // pionowy (od góry)
+  else if (s < 7.5) d = (p.x + 1. - p.y) * .5;                            // ukos
+  else if (s < 8.5) d = fract((p.x - j.x) * 8.);                          // żaluzje
+  else if (s < 9.5) d = fract(atan(c.x, c.y) / 6.28318 + .5);             // zegar
+  else d = hasMask > .5 ? dot(texture(uMask, vec2(p.x - j.x, 1. - p.y + j.y)).rgb, vec3(.299, .587, .114))
+                        : length(c) / .95;                                // maska z pliku: ciemne miejsca przechodzą pierwsze
+  float m = smoothstep(wipe, wipe + wipeSoft + .004, d);
+  return wipeInv > .5 ? 1. - m : m;
+}
 
 void main(){
   vec2 q = geom(uv);
@@ -267,17 +318,21 @@ void main(){
   if (q.x<0.||q.x>1.||q.y<0.||q.y>1.) loop = vec3(0);   // poza rastrem = czerń
 
   vec2 lq = (vec2(uv.x, 1.-uv.y) - .5) * liveScale + .5;           // dopasowanie proporcji wejścia
-  vec3 live = (lq.x<0.||lq.x>1.||lq.y<0.||lq.y>1.) ? vec3(0) : texture(uLive, lq).rgb;
+  vec3 live = (lq.x<0.||lq.x>1.||lq.y<0.||lq.y>1.) ? vec3(0) : enhance(texture(uLive, lq).rgb);
+  float md = floor(mode + .5);
   vec3 outc;
-  if (mode < .5) outc = mix(live, loop, fb);                         // MIX
-  else if (mode < 1.5) {                                              // luma key (superimpose)
+  if (pick > .5) outc = live;                                         // pipeta: pokazuje samo wejście
+  else if (md < .5) outc = mix(live, loop, fb);                       // MIX
+  else if (md < 1.5 || (md > 2.5 && md < 3.5)) {                      // luma key / odwrócony luma key
     float k = smoothstep(keyLo, max(keyHi, keyLo+.001), dot(live, vec3(.299,.587,.114)));
+    if (md > 2.5) k = 1. - k;
     outc = mix(loop*fb, live, k);
-  } else {                                                            // wipe koło + joystick
-    vec2 c = (uv - .5 - vec2(joyX, joyY)*.5); c.x *= aspect;
-    float m = smoothstep(wipe*.9, wipe*.9+.004, length(c));
-    outc = mix(loop*fb, live, m);
-  }
+  } else if (md > 3.5) {                                              // chroma key
+    vec3 a = toYUV * live, b = toYUV * enhance(keyCol);
+    float dist = length(vec3((a.x - b.x) * .35, a.yz - b.yz)) / .45;
+    float k = smoothstep(ckTol, ckTol + ckSoft + .001, dist);
+    outc = mix(loop*fb, live, k);
+  } else outc = mix(loop*fb, live, wipeMask(uv));                     // wipe (kształty, maska) + joystick
   outc += (hash(uv*res) - .5) * noise;
   o = vec4(clamp(outc,0.,1.), 1.);
 }`;
@@ -345,8 +400,9 @@ for (let i = 0; i < RING; i++) {
 }
 function clearLoop() { for (const f of fbos) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT); } }
 clearLoop();
-const liveTex = tex(W, H);
-const U = {}; for (const n of ["uLoop","uLive","res","t","aspect","liveScale",...P.map(p => p[0])]) U[n] = gl.getUniformLocation(pLoop, n);
+const liveTex = tex(W, H), maskTex = tex(4, 4);
+let liveW = W, liveH = H;
+const U = {}; for (const n of ["uLoop","uLive","uMask","keyCol","hasMask","pick","res","t","aspect","liveScale",...P.map(p => p[0])]) U[n] = gl.getUniformLocation(pLoop, n);
 
 // ---------------------------------------------------------------- wejście na żywo
 const gen = document.createElement("canvas"); gen.width = W; gen.height = H;
@@ -561,9 +617,12 @@ function step() {
   const t = (performance.now() - t0) / 1000;
   const src = srcSel.value;
   gl.bindTexture(gl.TEXTURE_2D, liveTex);
-  if (src === "gen") { drawGen(t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); }
-  else if (src === "black") { g2.fillStyle = "#000"; g2.fillRect(0,0,W,H); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); }
-  else if (camOn && video.readyState >= 2) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, video);
+  if (src === "gen") { drawGen(t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); liveW = W; liveH = H; }
+  else if (src === "black") { g2.fillStyle = "#000"; g2.fillRect(0,0,W,H); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); liveW = W; liveH = H; }
+  else if (camOn && video.readyState >= 2) {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, video); liveW = video.videoWidth; liveH = video.videoHeight;
+  }
+  if (maskVid && maskVid.readyState >= 2) { gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, maskVid); }
   mediaTick();
 
   frame++;
@@ -574,6 +633,8 @@ function step() {
     gl.useProgram(pLoop);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ring[readIdx]); gl.uniform1i(U.uLoop, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, liveTex); gl.uniform1i(U.uLive, 1);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.uniform1i(U.uMask, 2);
+    gl.uniform3f(U.keyCol, ...keyRGB); gl.uniform1f(U.hasMask, hasMask ? 1 : 0); gl.uniform1f(U.pick, picking ? 1 : 0);
     gl.uniform2f(U.res, W, H); gl.uniform1f(U.t, t); gl.uniform1f(U.aspect, dispAspect);
     gl.uniform2f(U.liveScale, ...liveScale());
     for (const p of P) if (U[p[0]]) gl.uniform1f(U[p[0]], V[p[0]]);
@@ -657,6 +718,59 @@ function runAct(a) {
      crt: () => setParam("crt", V.crt ? 0 : 1) })[a]?.();
 }
 refreshActMarks();
+
+// ---------------------------------------------------------------- chroma key: kolor i pipeta
+let keyRGB = [0, 1, 0], picking = false;
+const keyIn = document.getElementById("keyCol"), keyHex = document.getElementById("keyHex"), pickBtn = document.getElementById("pick");
+function setKey(hex) {
+  keyIn.value = hex; keyHex.textContent = hex; store.set("mxfbKey", hex);
+  keyRGB = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+}
+setKey(/^#[0-9a-f]{6}$/i.test(store.get("mxfbKey") || "") ? store.get("mxfbKey") : "#00ff00");
+keyIn.oninput = () => setKey(keyIn.value);
+function setPicking(on) { picking = on; pickBtn.classList.toggle("on", on); viewEl.classList.toggle("picking", on);
+  if (on) msg("Pipeta: kliknij w obraz kolor do wycięcia (pokazuję samo wejście)."); }
+pickBtn.onclick = () => setPicking(!picking);
+const fboLive = gl.createFramebuffer();
+cv.addEventListener("click", e => {
+  if (!picking) return;
+  const r = cv.getBoundingClientRect();
+  const u = (e.clientX - r.left) / r.width;
+  const v = ((1 - (e.clientY - r.top) / r.height) - .5) * outCrop + .5;   // współrzędne pętli (y od dołu)
+  const [sx, sy] = liveScale();
+  const lx = (u - .5) * sx + .5, ly = ((1 - v) - .5) * sy + .5;          // współrzędne obrazu wejścia
+  if (lx < 0 || lx > 1 || ly < 0 || ly > 1) { msg("Kliknięto poza obrazem wejścia."); return; }
+  const n = 5, x0 = Math.max(0, Math.min(liveW - n, Math.floor(lx * liveW) - 2)), y0 = Math.max(0, Math.min(liveH - n, Math.floor(ly * liveH) - 2));
+  const buf = new Uint8Array(n * n * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fboLive);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, liveTex, 0);
+  gl.readPixels(x0, y0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const avg = [0, 1, 2].map(c => { let a = 0; for (let i = 0; i < n * n; i++) a += buf[i * 4 + c]; return Math.round(a / (n * n)); });
+  setKey("#" + avg.map(c => c.toString(16).padStart(2, "0")).join(""));
+  setPicking(false); setParam("mode", 4);
+  msg(`Chroma key: ${keyIn.value}. Dostrój „Chroma: tolerancja” i „miękkość”.`);
+});
+
+// ---------------------------------------------------------------- maska wipe z obrazu albo wideo
+let hasMask = false, maskVid = null, maskURL = null;
+document.getElementById("maskFile").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (maskURL) URL.revokeObjectURL(maskURL);
+  if (maskVid) { maskVid.pause(); maskVid = null; }
+  maskURL = URL.createObjectURL(f);
+  const done = () => { hasMask = true; setParam("wipeShape", 10); setParam("mode", 2);
+    msg("Maska wczytana. Ruszaj „Wipe (pozycja)”: ciemne miejsca maski przechodzą w pętlę pierwsze, jasne ostatnie."); };
+  if (f.type.startsWith("video/")) {
+    maskVid = document.createElement("video"); maskVid.muted = true; maskVid.loop = true; maskVid.playsInline = true;
+    maskVid.src = maskURL; maskVid.play().then(done, () => msg("Nie udało się odtworzyć wideo maski."));
+  } else {
+    const img = new Image();
+    img.onload = () => { gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); done(); };
+    img.onerror = () => msg("Nie udało się wczytać obrazu maski.");
+    img.src = maskURL;
+  }
+};
 document.getElementById("reset").onclick = clearLoop;
 const goFull = () => { try { viewEl.requestFullscreen()?.catch(() => {}); } catch(e){} };
 document.getElementById("full").onclick = goFull;
@@ -685,6 +799,8 @@ addEventListener("keydown", e => {
   if (k === "s") toggleFreeze();
   if (k === "n") toggleRec();
   if (k === "c") runAct("crt");
+  if (k === "p") setPicking(!picking);
+  if (k === "escape" && picking) setPicking(false);
   if (k === "h") { const u = document.getElementById("ui"); u.style.display = u.style.display === "none" ? "" : "none"; }
 });
 const viewRO = new ResizeObserver(layout); viewRO.observe(viewEl);
@@ -692,7 +808,7 @@ addEventListener("fullscreenchange", layout);
 layout(); renderScenes();
 requestAnimationFrame(step);
 // hak do testów automatycznych
-window.mxfb = { V, setParam, clearLoop, media, sceneHit, toggleRec, scenes: () => scenes };
+window.mxfb = { V, setParam, clearLoop, media, sceneHit, toggleRec, scenes: () => scenes, setKey, keyRGB: () => keyRGB };
 </script>
 </body>
 </html>

@@ -28,6 +28,29 @@ wartość domyślną. MIDI CC rusza suwakiem, więc ma tę samą krzywą.
 **Wejście:** wbudowany generator, kamera albo grabber (przycisk „Kamera / grabber…”), plik wideo albo YouTube.
 Obraz z wejścia wypełnia kadr bez rozciągania (nadmiar jest ucinany).
 
+### Tryby miksera, kształty wipe i klucze
+
+Suwak **Tryb**: mix, luma key, wipe, odwrócony luma key, chroma key.
+
+- **Wipe:** 11 kształtów (suwak „Kształt wipe”): koło, kwadrat, romb, gwiazda, krzyż, poziomy, pionowy,
+  ukos, żaluzje, zegar i maska z pliku. Do tego miękkość krawędzi i odwrócenie. Joystick przesuwa
+  środek kształtu.
+- **Maska z pliku** (obraz albo wideo, np. czarno-biały gradient): jasność maski mówi, w jakiej
+  kolejności obraz przechodzi w pętlę. Ciemne miejsca przechodzą pierwsze, jasne ostatnie. Wideo maski
+  gra w pętli.
+- **Odwrócony luma key:** wycina jasne miejsca zamiast ciemnych (te same suwaki LOWER/UPPER).
+- **Chroma key:** kliknij **🎯 Pipeta** (albo `P`), potem kliknij w obraz. Kolor jest brany z samego
+  wejścia, średnia z 5×5 pikseli, a tryb przełącza się sam. Kolor można też wybrać ręcznie z próbnika.
+  Dostrajasz suwakami „Chroma: tolerancja” i „Chroma: miękkość”.
+
+![Kształty wipe](docs/ksztalty_wipe.jpg)
+
+### Korekcja wejścia
+
+Jasność, kontrast, nasycenie, gamma i odcień obrazu wejściowego (plik, kamera, YouTube, generator),
+zanim trafi do miksera. Klucze liczą się już na skorygowanym obrazie. Dwuklik na suwaku przywraca
+wartość neutralną.
+
 ### Film: skrecz, prędkość, sceny
 
 Dla pliku wideo i YouTube:
@@ -84,7 +107,7 @@ na zielony. Przypisania zapamiętują się w przeglądarce. Web MIDI działa w C
 Obraz liczony jest zawsze w 720×576 (PAL), zmienia się tylko sposób wyświetlania.
 Na zewnętrznym monitorze: przeciągnij okno na monitor, ustaw proporcje, potem `F`.
 
-**Skróty:** `Spacja` play/pauza, `1`–`8` sceny (`Shift` = zapis), `N` nagrywanie, `C` CRT, `F` pełny ekran,
+**Skróty:** `Spacja` play/pauza, `1`–`8` sceny (`Shift` = zapis), `N` nagrywanie, `C` CRT, `P` pipeta, `F` pełny ekran,
 `A` proporcje, `R` wyczyść pętlę, `S` freeze, `H` ukryj panel.
 
 Działa też jako plik otwarty lokalnie (dwuklik na `index.html`), bez serwera. Wyjątek: YouTube.
