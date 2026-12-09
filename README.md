@@ -169,6 +169,34 @@ Klik w puste pole zapisuje, w pełne przywołuje, `Shift`+klik nadpisuje, prawy 
 a reszta suwaków przechodzi płynnie. Ruszenie suwaka w trakcie przejścia przerywa morph tylko dla niego.
 Pady MIDI: nuty 60–67.
 
+### Wejście miksera (zapisywane w scenach)
+
+**Wejście miksera** to parametr w sekcji Mikser (lista na górze i suwak „Wejście miksera”, z MIDI learn):
+**figury**, **klip / YouTube**, **grabber / kamera** albo **czarne**. Zapisuje się w scenach całego obrazu,
+więc scena 1 może mieć figury, scena 2 klip, a scena 3 grabber. Master odpala wejście ze sceny całości.
+
+- Klip gra w tle niezależnie od wejścia, więc scena klipu z mastera ustawia klip i moment bez przełączania wejścia.
+- Klik w klip, scenę klipu albo YouTube ręcznie przełącza wejście na klip.
+- Klik w scenę figur przełącza wejście na figury, chyba że jakaś figura jest wipe. Z mastera nie przełącza.
+- Grabber ma osobny odtwarzacz niż klipy, więc przełączanie klip ↔ grabber jest natychmiastowe.
+  Po pierwszej zgodzie na kamerę scena z grabberem otwiera go sama. Przy kilku urządzeniach obok przycisku
+  pojawia się lista do wyboru.
+
+### Figury jako wipe
+
+Każda figura w zakładce Figury ma dwa przełączniki:
+
+- **w obrazie**: figura jest widoczna na wejściu, gdy wejście = figury.
+- **wipe**: figura tworzy kształt wipe. Kształt wipe ustawia się wtedy na „figury”, a tryb na wipe.
+  W figurze widać wejście, poza nią pętlę.
+  - „Wipe (pozycja)” to próg.
+  - „Miękkość krawędzi” rozmywa brzeg.
+  - „Odwróć wipe” zamienia strony.
+
+Można włączyć jeden albo oba, czyli figura tylko jako wipe, tylko w obrazie albo jedno i drugie.
+Figury-wipe ruszają się także wtedy, gdy wejściem jest klip albo grabber, więc można np. wyciąć
+klip w ruchomą gwiazdę na tle pętli.
+
 ### Zakładki panelu
 
 - **Mikser**: wejście, master, sceny całego obrazu, nagrywanie i wszystkie parametry pętli.

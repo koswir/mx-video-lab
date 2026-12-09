@@ -34,7 +34,7 @@
   .tabs button { flex:1; margin:0; padding:5px; }
   .tabs button.on { background:#3a3a3a; border-color:#666; color:#fff; }
   .obj { border:1px solid #2a2a2a; border-radius:4px; padding:6px; margin:6px 0; background:#161616; }
-  .obj.stopped { border-color:#f80; }
+  .obj.stopped { border-color:#f80; } .obj.wp { box-shadow:inset 3px 0 0 #5af; }
   .obj-h { display:flex; gap:4px; align-items:center; margin-bottom:4px; }
   .obj-h b { width:22px; color:#888; }
   .obj-h select { flex:1; min-width:0; }
@@ -85,8 +85,9 @@
   <div id="msg"></div>
   <div id="tabMain">
   <div>
-    <select id="src"><option value="gen">Wejście: generator</option><option value="black">Wejście: czarne</option></select>
-    <button id="cam">Kamera / grabber…</button>
+    <select id="src" title="Wejście miksera (zapisuje się w scenach całego obrazu)"><option value="gen">Wejście: figury</option><option value="clip">Wejście: klip / YouTube</option><option value="cam">Wejście: grabber / kamera</option><option value="black">Wejście: czarne</option></select>
+    <button id="cam" title="Włącz grabber albo kamerę i ustaw je jako wejście">Kamera / grabber…</button>
+    <select id="camDev" hidden title="Które urządzenie wideo jest grabberem"></select>
   </div>
   <div>
     <button id="reset">Wyczyść pętlę</button><button class="learn" data-act="clear" title="MIDI learn">●</button>
@@ -177,7 +178,7 @@
     <div id="crtSliders"></div>
   </div>
   <div id="tabShapes" hidden>
-    <div class="note" style="margin-top:0">Figury generatora (wejście „generator”). Zmiany widać od razu.</div>
+    <div class="note" style="margin-top:0">Figury generatora (wejście „figury”). Zmiany widać od razu. „w obrazie” = figura widoczna na wejściu, „wipe” = figura tworzy kształt wipe.</div>
     <div>
       <button id="objAdd">+ Dodaj figurę</button>
       <button id="objStopAll">⏸ Zatrzymaj wszystkie</button>
@@ -205,12 +206,13 @@
 const P = [
   // [klucz, etykieta, min, max, domyślna, krok, grupa, krzywa]
   // krzywa = wykładnik: suwak jest bardzo czuły tylko na końcach, a koło środka (zero) daje drobne zmiany
+  ["inp",    "Wejście miksera",     0, 3,   0,   1,    "Mikser"],   // 0 figury, 1 klip/YouTube, 2 grabber, 3 czarne
   ["fb",     "Feedback (dźwignia)", 0, 1,   .92, .001, "Mikser"],
   ["mode",   "Tryb",                0, 4,   0,   1,    "Mikser"],   // 0 mix, 1 luma key, 2 wipe, 3 luma key odwr., 4 chroma key
   ["keyLo",  "Key level LOWER",     0, 1,   .35, .001, "Mikser"],
   ["keyHi",  "Key level UPPER",     0, 1,   .55, .001, "Mikser"],
   ["wipe",   "Wipe (pozycja)",      0, 1,   .5,  .001, "Mikser"],
-  ["wipeShape","Kształt wipe",      0, 10,  0,   1,    "Mikser"],
+  ["wipeShape","Kształt wipe",      0, 11,  0,   1,    "Mikser"],
   ["wipeSoft","Miękkość krawędzi",  0, .3,  0,   .001, "Mikser"],
   ["wipeInv", "Odwróć wipe",        0, 1,   0,   1,    "Mikser"],
   ["ckTol",  "Chroma: tolerancja",  0, 1,   .25, .001, "Mikser"],
@@ -267,8 +269,9 @@ const sl = document.getElementById("sliders"), inputs = {};
 const BOXES = { Film: "filmSliders", Maska: "maskSliders", Sceny: "sceneSliders", "Monitor i CRT (tylko podgląd i nagranie)": "crtSliders" };
 let morph = null;                            // trwające przejście między scenami
 const MODES = ["mix", "luma key", "wipe", "key odwr.", "chroma"];
-const SHAPES = ["koło", "kwadrat", "romb", "gwiazda", "krzyż", "poziomy", "pionowy", "ukos", "żaluzje", "zegar", "maska"];
-const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mspeed: v => (2 ** v).toFixed(2) + "×", morph: v => v.toFixed(2) + " s", mode: v => MODES[v], wipeShape: v => SHAPES[v],
+const SHAPES = ["koło", "kwadrat", "romb", "gwiazda", "krzyż", "poziomy", "pionowy", "ukos", "żaluzje", "zegar", "maska", "figury"];
+const INPUTS = ["figury", "klip", "grabber", "czarne"], INPUT_V = ["gen", "clip", "cam", "black"];
+const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mspeed: v => (2 ** v).toFixed(2) + "×", morph: v => v.toFixed(2) + " s", mode: v => MODES[v], wipeShape: v => SHAPES[v], inp: v => INPUTS[v],
   keyPan: v => v ? "mix" : "wzmoc." };
 let grp = "";
 for (const [k, lab, mn, mx, d, st, g, curve] of P) {
@@ -394,7 +397,8 @@ uniform float dx, dy, zoom, rot, digi, paint, mosaic, nega, t, aspect;
 uniform vec2 liveScale;
 uniform float keyPan, wipeShape, wipeSoft, wipeInv, ckTol, ckSoft, inBri, inCon, inSat, inGam, inHue, hasMask, pick;
 uniform vec3 keyCol;
-uniform sampler2D uMask;
+uniform sampler2D uMask, uFig;
+uniform float hasFig;
 
 const mat3 toYUV = mat3(.299,-.14713,.615, .587,-.28886,-.51499, .114,.436,-.10001);
 const mat3 toRGB = mat3(1.,1.,1., 0.,-.39465,2.03211, 1.13983,-.58060,0.);
@@ -437,8 +441,10 @@ float wipeMask(vec2 p){                    // 1 = wejście na żywo, 0 = pętla
   else if (s < 7.5) d = (p.x + 1. - p.y) * .5;                            // ukos
   else if (s < 8.5) d = fract((p.x - j.x) * 8.);                          // żaluzje
   else if (s < 9.5) d = fract(atan(c.x, c.y) / 6.28318 + .5);             // zegar
-  else d = hasMask > .5 ? dot(texture(uMask, vec2(p.x - j.x, 1. - p.y + j.y)).rgb, vec3(.299, .587, .114))
+  else if (s < 10.5) d = hasMask > .5 ? dot(texture(uMask, vec2(p.x - j.x, 1. - p.y + j.y)).rgb, vec3(.299, .587, .114))
                         : length(c) / .95;                                // maska z pliku: ciemne miejsca przechodzą pierwsze
+  else d = hasFig > .5 ? texture(uFig, vec2(p.x - j.x, 1. - p.y + j.y)).r // figury z generatora: w figurze wejście, poza nią pętla
+                       : length(c) / .95;
   float m = smoothstep(wipe, wipe + wipeSoft + .004, d);
   return wipeInv > .5 ? 1. - m : m;
 }
@@ -562,9 +568,9 @@ for (let i = 0; i < RING; i++) {
 }
 function clearLoop() { for (const f of fbos) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT); } }
 clearLoop();
-const liveTex = tex(W, H), maskTex = tex(4, 4);
+const liveTex = tex(W, H), maskTex = tex(4, 4), figTex = tex(4, 4);
 let liveW = W, liveH = H;
-const U = {}; for (const n of ["uLoop","uLive","uMask","keyCol","hasMask","pick","res","t","aspect","liveScale",...P.map(p => p[0])]) U[n] = gl.getUniformLocation(pLoop, n);
+const U = {}; for (const n of ["uLoop","uLive","uMask","uFig","hasFig","keyCol","hasMask","pick","res","t","aspect","liveScale",...P.map(p => p[0])]) U[n] = gl.getUniformLocation(pLoop, n);
 
 // ---------------------------------------------------------------- wejście na żywo
 const gen = document.createElement("canvas"); gen.width = W; gen.height = H;
@@ -582,12 +588,13 @@ function newObj(type = GEN_TYPES[Math.floor(Math.random() * GEN_TYPES.length)]) 
     hue: rnd(0, 360), hueSpd: Math.random() < .5 ? rnd(-40, 40) : 0,
     sat: Math.random() < .2 ? 0 : rnd(60, 100), light: rnd(45, 75),
     outline: Math.random() < .3, lw: rnd(4, 14), stopped: false, lt: rnd(0, 30),
+    show: true, wipe: false,                  // w obrazie (wejście) / jako kształt wipe
   };
 }
 function randomGen() {                       // tło zostaje czarne, żeby luma key miał co wycinać
   genObjs = Array.from({ length: 3 + Math.floor(Math.random() * 4) }, () => newObj());
 }
-function genPath(o, r) {
+function genPath(o, r, g2) {
   g2.beginPath();
   if (o.type === "koło" || o.type === "pierścień") g2.arc(0, 0, r, 0, Math.PI * 2);
   else if (o.type === "prostokąt") g2.rect(-r, -r * .7, r * 2, r * 1.4);
@@ -603,23 +610,33 @@ function genPath(o, r) {
   }
 }
 function objColor(o) { return `hsl(${((o.hue + o.lt * o.hueSpd) % 360 + 360) % 360},${o.sat}%,${o.light}%)`; }
-function drawGen(t) {
+// maska figur do wipe: biała figura na czarnym tle (miękkość wipe = rozmycie krawędzi)
+const fmask = document.createElement("canvas"); fmask.width = W; fmask.height = H;
+const fm2 = fmask.getContext("2d");
+const anyFigWipe = () => genObjs.some(o => o.wipe);
+function drawGen(t, toImg, toMask) {
   const dt = genLastT == null ? 0 : Math.min(.1, t - genLastT); genLastT = t;
-  g2.fillStyle = "#000"; g2.fillRect(0, 0, W, H);
-  g2.save(); g2.translate(W/2, 0); g2.scale((W/H) / dispAspect, 1); g2.translate(-W/2, 0); // figury bez zniekształceń przy każdych proporcjach
-  for (const o of genObjs) {
-    if (!o.stopped) o.lt += dt * o.spd;
-    const lt = o.lt, r = o.size * (o.pulse ? 1 + .25 * Math.sin(lt * o.pulse) : 1), col = objColor(o);
-    g2.save();
-    g2.translate(W/2 + o.cx * W/2 + Math.sin(lt * o.fx + o.px) * o.ax, H/2 - o.cy * H/2 + Math.cos(lt * o.fy + o.py) * o.ay);
-    g2.rotate(o.rot0 + lt * o.rot);
-    genPath(o, r);
-    if (o.type === "pierścień") { g2.strokeStyle = col; g2.lineWidth = Math.max(6, r * .28); g2.stroke(); }
-    else if (o.outline && o.type !== "pasek" && o.type !== "krzyż") { g2.strokeStyle = col; g2.lineWidth = o.lw; g2.stroke(); }
-    else { g2.fillStyle = col; g2.fill(); }
-    g2.restore();
+  for (const o of genObjs) if (!o.stopped) o.lt += dt * o.spd;
+  const outs = [];
+  if (toImg) { g2.fillStyle = "#000"; g2.fillRect(0, 0, W, H); outs.push([g2, "show"]); }
+  if (toMask) { fm2.filter = "none"; fm2.fillStyle = "#000"; fm2.fillRect(0, 0, W, H);
+    fm2.filter = V.wipeSoft > .001 ? `blur(${(V.wipeSoft * 40).toFixed(1)}px)` : "none"; outs.push([fm2, "wipe"]); }
+  for (const [g, flag] of outs) {
+    g.save(); g.translate(W/2, 0); g.scale((W/H) / dispAspect, 1); g.translate(-W/2, 0); // figury bez zniekształceń przy każdych proporcjach
+    for (const o of genObjs) {
+      if (!o[flag]) continue;
+      const lt = o.lt, r = o.size * (o.pulse ? 1 + .25 * Math.sin(lt * o.pulse) : 1), col = flag === "wipe" ? "#fff" : objColor(o);
+      g.save();
+      g.translate(W/2 + o.cx * W/2 + Math.sin(lt * o.fx + o.px) * o.ax, H/2 - o.cy * H/2 + Math.cos(lt * o.fy + o.py) * o.ay);
+      g.rotate(o.rot0 + lt * o.rot);
+      genPath(o, r, g);
+      if (o.type === "pierścień") { g.strokeStyle = col; g.lineWidth = Math.max(6, r * .28); g.stroke(); }
+      else if (o.outline && o.type !== "pasek" && o.type !== "krzyż") { g.strokeStyle = col; g.lineWidth = o.lw; g.stroke(); }
+      else { g.fillStyle = col; g.fill(); }
+      g.restore();
+    }
+    g.restore();
   }
-  g2.restore();
 }
 randomGen();
 
@@ -662,7 +679,7 @@ function updStopAll() {
 function renderObjs() {
   objList.textContent = "";
   genObjs.forEach((o, i) => {
-    const el = document.createElement("div"); el.className = "obj" + (o.stopped ? " stopped" : "");
+    const el = document.createElement("div"); el.className = "obj" + (o.stopped ? " stopped" : "") + (o.wipe ? " wp" : "");
     const opts = GEN_TYPES.map(t => `<option${t === o.type ? " selected" : ""}>${t}</option>`).join("");
     el.innerHTML = `<div class="obj-h"><b>${i + 1}</b><select title="Kształt">${opts}</select>
       <input type="color" title="Kolor" value="${hslHex((o.hue % 360 + 360) % 360, o.sat, o.light)}">
@@ -671,7 +688,9 @@ function renderObjs() {
       OBJ_FIELDS.map(([k, lab, mn, mx, st]) =>
         `<div class="row"><label>${lab}</label><input type="range" data-k="${k}" min="${mn}" max="${mx}" step="${st}" value="${o[k]}"><span>${(+o[k]).toFixed(st < 1 ? 2 : 0)}</span></div>`).join("") +
       `<div><label class="ck"><input type="checkbox" class="outl"${o.outline ? " checked" : ""}> kontur</label>
-       <label class="ck">grubość <input type="range" class="lw" min="1" max="30" step="1" value="${o.lw}" style="width:80px"></label></div>`;
+       <label class="ck">grubość <input type="range" class="lw" min="1" max="30" step="1" value="${o.lw}" style="width:80px"></label></div>
+      <div><label class="ck" title="Figura widoczna na wejściu (gdy wejście = figury)"><input type="checkbox" class="shw"${o.show ? " checked" : ""}> w obrazie</label>
+       <label class="ck" title="Figura tworzy kształt wipe (Kształt wipe = figury, tryb wipe)"><input type="checkbox" class="wp"${o.wipe ? " checked" : ""}> wipe</label></div>`;
     el.querySelector("select").onchange = e => { o.type = e.target.value; };
     el.querySelector("input[type=color]").oninput = e => { const [h, s, l] = hexHsl(e.target.value); o.hue = h; o.sat = s; o.light = l; o.hueSpd = 0;
       const r = el.querySelector('input[data-k="hueSpd"]'); r.value = 0; r.nextElementSibling.textContent = "0";
@@ -683,6 +702,12 @@ function renderObjs() {
     });
     el.querySelector(".outl").onchange = e => { o.outline = e.target.checked; };
     el.querySelector(".lw").oninput = e => { o.lw = +e.target.value; };
+    el.querySelector(".shw").onchange = e => { o.show = e.target.checked; };
+    el.querySelector(".wp").onchange = e => {
+      o.wipe = e.target.checked; el.classList.toggle("wp", o.wipe);
+      if (o.wipe && V.wipeShape !== 11) { setParam("wipeShape", 11); if (V.mode !== 2) setParam("mode", 2);
+        msg("Figura jako wipe: kształt wipe = figury, tryb wipe. „Wipe (pozycja)” zmienia próg, „Miękkość” rozmywa krawędź."); }
+    };
     objList.appendChild(el);
   });
   updStopAll();
@@ -720,7 +745,7 @@ function loadPreset(n) {
   if (!shapePresets[n]) return;
   genObjs = cleanObjs(shapePresets[n]).map(o => ({ ...o }));
   presSel.value = n; renderObjs();
-  if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); }
+  if (!anyFigWipe()) setInp(0);
   msg(`Zestaw figur: ${n}`);
 }
 document.getElementById("presSave").onclick = () => {
@@ -775,10 +800,10 @@ function figHit(i, forceSave = false) {
   }
   figRecall(i);
 }
-function figRecall(i) {
+function figRecall(i, fromMaster = false) {   // z mastera nie zmienia wejścia (o nim decyduje scena całości)
   if (!figScenes[i]) return;
   genObjs = figScenes[i].map(o => ({ ...o })); renderObjs(); flash(figBtns[i]);
-  if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); }
+  if (!fromMaster && !anyFigWipe()) setInp(0);
 }
 figBtns.forEach((b, i) => {
   b.onclick = e => figHit(i, e.shiftKey);
@@ -788,37 +813,36 @@ renderFig();
 const msgEl = document.getElementById("msg");
 function msg(t) { msgEl.textContent = t; }
 const video = document.createElement("video"); video.muted = true; video.playsInline = true;
-let camOn = false, ytStream = null, fileURL = null, fileKey = null;
+let ytStream = null, fileURL = null, fileKey = null;
+const camVid = document.createElement("video"); camVid.muted = true; camVid.playsInline = true;   // grabber / kamera
+let camStream = null, camDevId = null;
+const camDevSel = document.getElementById("camDev");
 const srcSel = document.getElementById("src");
-function addSrcOption(v, label) {
-  if (!srcSel.querySelector(`option[value="${v}"]`)) srcSel.insertAdjacentHTML("beforeend", `<option value="${v}">${label}</option>`);
-}
-function stopCam() {                        // zatrzymuje kamerę, ale nie przechwytywanie YouTube
-  const so = video.srcObject;
-  if (so && so !== ytStream) so.getTracks().forEach(t => t.stop());
-}
-function useStream(st) { stopCam(); video.removeAttribute("src"); video.srcObject = st; video.play().catch(() => {}); camOn = true; }
-function useFile() { stopCam(); video.srcObject = null; video.src = fileURL; video.loop = true; video.play().catch(() => {}); camOn = true; }
-
-document.getElementById("cam").onclick = async () => {
+// Wejście miksera to parametr „inp” (zapisuje się w scenach całego obrazu). Klip gra w tle niezależnie od wejścia.
+function setInp(n) { if (V.inp !== n) setParam("inp", n); }
+function useYt() { video.removeAttribute("src"); video.srcObject = ytStream; video.play().catch(() => {}); }
+function useFile() { video.srcObject = null; video.src = fileURL; video.loop = true; video.play().catch(() => {}); }
+async function openCam(id) {
   try {
-    const st = await navigator.mediaDevices.getUserMedia({ video: { width: 720, height: 576, frameRate: { ideal: 50 } } });
-    useStream(st); setMedia(null);
+    const st = await navigator.mediaDevices.getUserMedia({ video: { ...(id ? { deviceId: { exact: id } } : {}), width: 720, height: 576, frameRate: { ideal: 50 } } });
+    if (camStream) camStream.getTracks().forEach(t => t.stop());
+    camStream = st; camVid.srcObject = st; camVid.play().catch(() => {});
+    camDevId = st.getVideoTracks()[0]?.getSettings().deviceId || id || null;
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
-    srcSel.querySelectorAll("option[data-dev]").forEach(o => o.remove());
-    devs.forEach(d => srcSel.insertAdjacentHTML("beforeend", `<option data-dev value="${d.deviceId}">Wejście: ${(d.label || "kamera").replace(/[<>&"]/g, "")}</option>`));
-    srcSel.value = devs.length ? devs[0].deviceId : "gen";
-  } catch (e) { msg("Kamera zablokowana (" + e.name + "). Na claude.ai użyj pliku wideo albo otwórz stronę z GitHuba."); }
-};
-srcSel.onchange = async () => {
-  const v = srcSel.value;
-  if (v === "gen" || v === "black") { setMedia(null); return; }
-  if (v === "file") { if (fileURL) { useFile(); setMedia("file"); } return; }
-  if (v === "yt") { if (ytStream) { useStream(ytStream); setMedia("yt"); } return; }
-  try {
-    useStream(await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: v }, width: 720, height: 576, frameRate: { ideal: 50 } } }));
-    setMedia(null);
-  } catch (e) { msg("Nie udało się otworzyć kamery: " + e.name); }
+    camDevSel.innerHTML = devs.map(d => `<option value="${esc(d.deviceId)}">${esc(d.label || "kamera")}</option>`).join("");
+    if (camDevId) camDevSel.value = camDevId;
+    camDevSel.hidden = devs.length < 2;
+    return true;
+  } catch (e) { msg("Kamera / grabber zablokowane (" + e.name + "). Na claude.ai użyj strony z GitHuba."); return false; }
+}
+
+document.getElementById("cam").onclick = async () => { if (await openCam(camDevId)) { setInp(2); msg("Grabber / kamera na wejściu."); } };
+camDevSel.onchange = () => openCam(camDevSel.value);
+srcSel.onchange = () => setParam("inp", INPUT_V.indexOf(srcSel.value));
+HOOK.inp = () => {
+  srcSel.value = INPUT_V[V.inp];
+  if (V.inp === 2 && !camStream) openCam(camDevId);          // grabber otwiera się sam (po pierwszej zgodzie przeglądarka nie pyta)
+  if (V.inp === 1 && !media.kind) msg("Wejście: klip, ale żaden klip nie jest wczytany (zakładka Klipy).");
 };
 // lista klipów: klik odpala, scena pamięta klip (klucz = nazwa + rozmiar pliku)
 const clips = [], clipListEl = document.getElementById("clipList");
@@ -828,14 +852,15 @@ function renderClips() {
   clipListEl.innerHTML = clips.map((c, i) => `<div class="li${i === clipCur && media.kind === "file" ? " on" : ""}" data-i="${i}"><b>K${i + 1}</b><span title="${esc(c.name)}">${esc(c.name)}</span><button data-x="${i}" title="Usuń z listy">×</button></div>`).join("")
     || `<div class="note" style="margin:0">Brak klipów. Dodaj jeden albo kilka plików naraz.</div>`;
 }
-function selectClip(i, start = null) {
+function selectClip(i, start = null, keepInp = false) {   // keepInp: master/sceny nie zmieniają wejścia
   const c = clips[i]; if (!c) return;
+  if (!keepInp) setInp(1);
   if (i === clipCur && media.kind === "file") {          // ten sam klip: tylko skok
     if (start) { lastScrub = performance.now(); media.seek(start.t); media.play(); }
     return;
   }
   clipCur = i; fileURL = c.url; fileKey = c.key; clipStart = start;
-  useFile(); addSrcOption("file", "Wejście: klip wideo"); srcSel.value = "file"; setMedia("file");
+  useFile(); setMedia("file");
 }
 video.addEventListener("loadedmetadata", () => {
   if (media.kind !== "file") return;
@@ -846,7 +871,7 @@ clipListEl.onclick = e => {
   const x = e.target.closest("[data-x]");
   if (x) {
     const i = +x.dataset.x;
-    if (i === clipCur) { clipCur = -1; fileURL = null; if (media.kind === "file") { srcSel.value = "gen"; stopCam(); setMedia(null); } }
+    if (i === clipCur) { clipCur = -1; fileURL = null; if (media.kind === "file") { video.removeAttribute("src"); video.load(); setMedia(null); } }
     else if (i < clipCur) clipCur--;
     URL.revokeObjectURL(clips[i].url); clips.splice(i, 1); renderClips(); renderScenes(); return;
   }
@@ -951,19 +976,20 @@ function sceneHit(i, forceSave = false) {
   }
   sceneRecall(i);
 }
-function sceneRecall(i) {                    // tylko skok, bez zapisu (używa go też master)
+function sceneRecall(i, fromMaster = false) {   // tylko skok, bez zapisu; z mastera nie zmienia wejścia
   const s = scenes[i]; if (!s) return;
+  if (!fromMaster) setInp(1);
   lastYtSeek = 0; lastScrub = performance.now();
   if (s.k !== media.key()) {                 // scena z innego klipu: przełącz
     if (s.k.startsWith("y:")) {
       if (!ytPlayer || !ytStream) { msg(`Scena ${i + 1} jest z YouTube: najpierw załaduj i przechwyć YouTube.`); return; }
       ytId = s.k.slice(2); ytPlayer.loadVideoById({ videoId: ytId, startSeconds: s.t });
-      if (media.kind !== "yt") { useStream(ytStream); addSrcOption("yt", "Wejście: YouTube"); srcSel.value = "yt"; setMedia("yt"); }
+      if (media.kind !== "yt") { useYt(); setMedia("yt"); }
       setParam("speed", Math.log2(s.s)); flash(sceneBtns[i]); return;
     }
     const ci = clips.findIndex(c => c.key === s.k);
     if (ci < 0) { msg(`Scena ${i + 1}: klipu „${s.k.slice(2).replace(/:\d+$/, "")}” nie ma na liście. Dodaj go w zakładce Klipy.`); return; }
-    setParam("speed", Math.log2(s.s)); selectClip(ci, s); flash(sceneBtns[i]); return;
+    setParam("speed", Math.log2(s.s)); selectClip(ci, s, true); flash(sceneBtns[i]); return;
   }
   media.seek(s.t); setParam("speed", Math.log2(s.s)); media.play(); flash(sceneBtns[i]);
 }
@@ -1006,7 +1032,7 @@ document.getElementById("ytLoad").onclick = async () => {
     events: { onReady: e => { e.target.mute(); e.target.playVideo(); if (media.kind === "yt") setMedia("yt"); }, onError: onErr },
   });
   document.getElementById("ytCap").disabled = false;
-  if (ytStream) { srcSel.value = "yt"; useStream(ytStream); setMedia("yt"); msg("Załadowano nowy film."); }
+  if (ytStream) { useYt(); setMedia("yt"); setInp(1); msg("Załadowano nowy film."); }
   else msg("Film załadowany. Kliknij „Przechwyć YouTube…” i w oknie Chrome wybierz TĘ kartę.");
 };
 document.getElementById("ytCap").onclick = async () => {
@@ -1020,8 +1046,8 @@ document.getElementById("ytCap").onclick = async () => {
       if (ytBehind && tr.restrictTo) { await tr.restrictTo(await RestrictionTarget.fromElement(ytWrap)); how = "sam odtwarzacz"; }
       else if (window.CropTarget && tr.cropTo) { await tr.cropTo(await CropTarget.fromElement(ytWrap)); how = "wycięty odtwarzacz z panelu (nie zasłaniaj go)"; }
     } catch (e) {}
-    tr.onended = () => { ytStream = null; msg("Przechwytywanie YouTube zakończone."); if (srcSel.value === "yt") { srcSel.value = "gen"; setMedia(null); } };
-    ytStream = st; useStream(st); addSrcOption("yt", "Wejście: YouTube"); srcSel.value = "yt"; setMedia("yt");
+    tr.onended = () => { ytStream = null; msg("Przechwytywanie YouTube zakończone."); if (media.kind === "yt") { video.srcObject = null; setMedia(null); } };
+    ytStream = st; useYt(); setMedia("yt"); setInp(1);
     msg("YouTube na wejściu: " + how + ".");
   } catch (e) { msg("Przechwytywanie przerwane: " + e.name); }
 };
@@ -1031,21 +1057,25 @@ let outWin = null, outCv = null, outCtx = null;   // okno wyjścia na drugi moni
 let frame = 0, head = 0, t0 = performance.now(), dispAspect = 4/3, outCrop = 1;
 const CRT_KEYS = ["crt", "crtBlur", "crtScan", "crtMask", "crtCurve", "crtGlow", "crtVig", "crtGap", "monBri", "monCon", "monSat", "monSharp"];
 const US = {}; for (const n of ["sc", "crtLines", ...CRT_KEYS]) US[n] = gl.getUniformLocation(pShow, n);
+const liveEl = () => V.inp === 1 ? video : V.inp === 2 ? camVid : null;
 function liveScale() {                       // wejście wypełnia kadr (nadmiar ucinany), bez rozciągania
-  const src = srcSel.value;
-  if (src === "gen" || src === "black" || !video.videoWidth) return [1, 1];
-  const a = video.videoWidth / video.videoHeight, d = dispAspect;
+  const el = liveEl();
+  if (!el || !el.videoWidth) return [1, 1];
+  const a = el.videoWidth / el.videoHeight, d = dispAspect;
   return a > d ? [d / a, 1] : [1, a / d];
 }
 function step() {
   const t = (performance.now() - t0) / 1000;
-  const src = srcSel.value;
+  const el = liveEl(), figWipe = anyFigWipe() && V.wipeShape === 11;
+  if (V.inp === 0 || figWipe) drawGen(t, V.inp === 0, figWipe);
+  if (figWipe) { gl.bindTexture(gl.TEXTURE_2D, figTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, fmask); }
   gl.bindTexture(gl.TEXTURE_2D, liveTex);
-  if (src === "gen") { drawGen(t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); liveW = W; liveH = H; }
-  else if (src === "black") { g2.fillStyle = "#000"; g2.fillRect(0,0,W,H); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); liveW = W; liveH = H; }
-  else if (camOn && video.readyState >= 2) {
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, video); liveW = video.videoWidth; liveH = video.videoHeight;
+  if (V.inp === 0) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); liveW = W; liveH = H; }
+  else if (el && el.readyState >= 2 && el.videoWidth) {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, el); liveW = el.videoWidth; liveH = el.videoHeight;
   }
+  else { g2.fillStyle = "#000"; g2.fillRect(0, 0, W, H); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); liveW = W; liveH = H; }
+  step.figWipe = figWipe;
   if (maskVid && maskVid.readyState >= 2) { gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, maskVid); }
   mediaTick(); maskTick(); morphTick();
 
@@ -1058,6 +1088,7 @@ function step() {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ring[readIdx]); gl.uniform1i(U.uLoop, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, liveTex); gl.uniform1i(U.uLive, 1);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.uniform1i(U.uMask, 2);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, figTex); gl.uniform1i(U.uFig, 3); gl.uniform1f(U.hasFig, step.figWipe ? 1 : 0);
     gl.uniform3f(U.keyCol, ...keyRGB); gl.uniform1f(U.hasMask, hasMask ? 1 : 0); gl.uniform1f(U.pick, picking ? 1 : 0);
     gl.uniform2f(U.res, W, H); gl.uniform1f(U.t, t); gl.uniform1f(U.aspect, dispAspect);
     gl.uniform2f(U.liveScale, ...liveScale());
@@ -1147,7 +1178,7 @@ function runAct(a) {
   if (/^pre\d$/.test(a)) return presetBank.hit(+a.slice(3));
   if (/^master\d$/.test(a)) return masterHit(+a.slice(6));
   ({ play: () => media.toggle(), clear: clearLoop, freeze: toggleFreeze, rec: toggleRec, arm: () => toggleArm(),
-     mplay: maskToggle, out: () => outBtn.onclick(), crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, presNext: nextPreset, gen: () => { randomGen(); renderObjs(); if (srcSel.value !== "gen") { srcSel.value = "gen"; setMedia(null); } } })[a]?.();
+     mplay: maskToggle, out: () => outBtn.onclick(), crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, presNext: nextPreset, gen: () => { randomGen(); renderObjs(); setInp(0); } })[a]?.();
 }
 refreshActMarks();
 
@@ -1448,9 +1479,9 @@ function masterHit(i) {
   const on = Object.keys(sync).filter(k => sync[k]);
   if (!on.length) { msg("Zaznacz „sync z masterem” przy którymś zestawie (wideo, maska, sceny, figury)."); return; }
   if (sync.preset) presetBank.recall(i);
-  if (sync.video) sceneRecall(i);
+  if (sync.video) sceneRecall(i, true);
   if (sync.mask) maskBank.recall(i);
-  if (sync.fig) figRecall(i);
+  if (sync.fig) figRecall(i, true);
   flash(masterBtns[i]);
 }
 masterBtns.forEach((b, i) => b.onclick = () => masterHit(i));
@@ -1502,7 +1533,7 @@ function outTick() {
   outCtx.drawImage(cv, (W2 - w) >> 1, (H2 - h) >> 1, w, h);
 }
 // miniatury w control layout: surowy klip/wejście i maska, ta sama klatka co w pętli (tylko kopia, bez dekodowania)
-const thumbs = [["clipThumb", () => srcSel.value !== "gen" && srcSel.value !== "black" && camOn && video.readyState >= 2 ? video : null],
+const thumbs = [["clipThumb", () => video.readyState >= 2 && video.videoWidth ? video : null],
                 ["maskThumb", () => maskVid && maskVid.readyState >= 2 ? maskVid : hasMask && maskCur >= 0 && masks[maskCur].img?.naturalWidth ? masks[maskCur].img : null]]
   .map(([id, src]) => { const c = document.getElementById(id); return { c, x: c.getContext("2d", { alpha: false }), src }; });
 function thumbTick() {
@@ -1539,8 +1570,8 @@ addEventListener("beforeunload", () => { if (outWin && !outWin.closed) outWin.cl
 const goFull = () => { try { viewEl.requestFullscreen()?.catch(() => {}); } catch(e){} };
 document.getElementById("full").onclick = goFull;
 function randomShape() {                     // maska z pliku tylko, gdy jest wczytana
-  let sh; do sh = Math.floor(Math.random() * (hasMask ? 11 : 10)); while (sh === V.wipeShape);
-  setParam("wipeShape", sh);
+  const ok = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, ...(hasMask ? [10] : []), ...(anyFigWipe() ? [11] : [])].filter(x => x !== V.wipeShape);
+  setParam("wipeShape", ok[Math.floor(Math.random() * ok.length)]);
 }
 function randomWipe() {
   randomShape();
