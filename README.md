@@ -260,7 +260,12 @@ Sekcja **Preset i projekt (plik)** w zakładce Mikser:
 - **Wczytaj z pliku…**: przyjmuje i preset, i projekt. Jeśli w projekcie jest mapa MIDI, strona zapyta, czy ją też wczytać.
 - **Szybki zapis / Szybkie wczytanie**: jeden zapis suwaków w przeglądarce, bez pliku.
 
-Same pliki wideo i masek nie są w projekcie. Po wczytaniu projektu dodaj je w zakładce Klipy, a sceny je rozpoznają.
+Same pliki wideo i masek nie są w projekcie, bo przeglądarka nie może sama otworzyć pliku z dysku.
+Projekt zapamiętuje jednak **listy klipów i masek** (nazwy i kolejność). Po wczytaniu brakujące pozycje są na
+listach szare, z dopiskiem „brak pliku”, z tymi samymi numerami K1, K2…, M1, M2… Dodaj pliki (można zaznaczyć
+wszystkie naraz, w dowolnej kolejności), a wskoczą na swoje miejsca. Sceny i pętle od razu działają.
+Plik rozpoznawany jest po nazwie i rozmiarze. Listy pamiętają się też w przeglądarce, więc po odświeżeniu
+strony jest tak samo.
 
 ### Mapa MIDI (zapis, plik .json)
 

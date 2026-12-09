@@ -44,6 +44,7 @@
   .list { margin:4px 0; }
   .li { display:flex; gap:6px; align-items:center; padding:3px 6px; border:1px solid #2a2a2a; border-radius:3px; margin:2px 0; cursor:pointer; background:#161616; }
   .li b { color:#888; width:22px; } .li span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .li.miss { opacity:.5; border-style:dashed; cursor:default; } .li.miss span::after { content:" — brak pliku"; color:#f80; }
   .li.on { border-color:#4c8; background:#1b2a20; } .li button { margin:0; padding:0 6px; }
   .tabs button { padding:5px 2px; }
   .steps button { padding:2px 6px; min-width:38px; }
@@ -857,11 +858,13 @@ const clips = [], clipListEl = document.getElementById("clipList");
 let clipCur = -1, clipStart = null;
 const esc = t => t.replace(/[<>&"]/g, c => `&#${c.charCodeAt(0)};`);
 function renderClips() {
-  clipListEl.innerHTML = clips.map((c, i) => `<div class="li${i === clipCur && media.kind === "file" ? " on" : ""}" data-i="${i}"><b>K${i + 1}</b><span title="${esc(c.name)}">${esc(c.name)}</span><button data-x="${i}" title="Usuń z listy">×</button></div>`).join("")
+  store.set("mxfbClipList", JSON.stringify(clips.map(c => ({ name: c.name, key: c.key }))));
+  clipListEl.innerHTML = clips.map((c, i) => `<div class="li${i === clipCur && media.kind === "file" ? " on" : ""}${c.url ? "" : " miss"}" data-i="${i}"><b>K${i + 1}</b><span title="${esc(c.name)}">${esc(c.name)}</span><button data-x="${i}" title="Usuń z listy">×</button></div>`).join("")
     || `<div class="note" style="margin:0">Brak klipów. Dodaj jeden albo kilka plików naraz.</div>`;
 }
 function selectClip(i, start = null, keepInp = false) {   // keepInp: master/sceny nie zmieniają wejścia
   const c = clips[i]; if (!c) return;
+  if (!c.url) { msg(`K${i + 1} „${c.name}”: brak pliku. Dodaj go przyciskiem „+ Dodaj klipy…”.`); return; }
   if (!keepInp) setInp(1);
   if (i === clipCur && media.kind === "file") {          // ten sam klip: tylko skok
     if (start) { lastScrub = performance.now(); media.seek(start.t); media.play(); }
@@ -884,20 +887,35 @@ clipListEl.onclick = e => {
     const i = +x.dataset.x;
     if (i === clipCur) { clipCur = -1; fileURL = null; if (media.kind === "file") { for (const v of [video, clipB]) { v.pause(); v.removeAttribute("src"); v.load(); } setMedia(null); } }
     else if (i < clipCur) clipCur--;
-    URL.revokeObjectURL(clips[i].url); clips.splice(i, 1); renderClips(); renderScenes(); return;
+    if (clips[i].url) URL.revokeObjectURL(clips[i].url); clips.splice(i, 1); renderClips(); renderScenes(); return;
   }
   const r = e.target.closest(".li"); if (r) selectClip(+r.dataset.i);
 };
-document.getElementById("file").onchange = e => {
-  let first = -1;
-  for (const f of e.target.files) {
-    const key = "f:" + f.name + ":" + f.size;
-    let i = clips.findIndex(c => c.key === key);
-    if (i < 0) { clips.push({ name: f.name, key, url: URL.createObjectURL(f) }); i = clips.length - 1; }
+// Dodane pliki trafiają na swoje miejsca z listy (projekt / poprzednia sesja), nowe idą na koniec.
+function addFiles(list, files, prefix, extra = () => ({})) {
+  let first = -1, filled = 0;
+  for (const f of files) {
+    const key = prefix + f.name + ":" + f.size;
+    let i = list.findIndex(c => c.key === key);
+    if (i < 0) { list.push({ name: f.name, key, url: URL.createObjectURL(f), ...extra(f) }); i = list.length - 1; }
+    else if (!list[i].url) { Object.assign(list[i], { url: URL.createObjectURL(f), ...extra(f) }); filled++; }
     if (first < 0) first = i;
   }
+  const miss = list.filter(c => !c.url).length;
+  return { first, msg: (filled ? `Uzupełniono ${filled} z listy. ` : "") + (miss ? `Brakuje jeszcze: ${miss}.` : "") };
+}
+function placeholders(list, src, prefix) {    // pozycje bez pliku (szare), z zachowaniem kolejności
+  for (const c of list) if (c.url) URL.revokeObjectURL(c.url);
+  list.length = 0;
+  for (const x of Array.isArray(src) ? src.slice(0, 200) : [])
+    if (x && typeof x.key === "string" && x.key.startsWith(prefix) && !list.some(c => c.key === x.key))
+      list.push({ name: String(x.name || x.key.slice(2)).slice(0, 200), key: x.key, url: null, video: !!x.video });
+}
+try { placeholders(clips, JSON.parse(store.get("mxfbClipList") || "[]"), "f:"); } catch (e) {}
+document.getElementById("file").onchange = e => {
+  const r = addFiles(clips, e.target.files, "f:");
   e.target.value = "";
-  if (first >= 0) { if (clipCur < 0 || media.kind !== "file") selectClip(first); renderClips(); renderScenes(); }
+  if (r.first >= 0) { if (clipCur < 0 || media.kind !== "file") selectClip(r.first); renderClips(); renderScenes(); if (r.msg) msg(r.msg); }
 };
 
 // ---------------------------------------------------------------- film: transport, skrecz, prędkość
@@ -1463,12 +1481,14 @@ let hasMask = false, maskVid = null, maskURL = null, maskKey = null;
 const masks = [], maskListEl = document.getElementById("maskList");
 let maskCur = -1;
 function renderMasks() {
-  maskListEl.innerHTML = masks.map((c, i) => `<div class="li${i === maskCur ? " on" : ""}" data-i="${i}"><b>M${i + 1}</b><span title="${esc(c.name)}">${c.video ? "▶ " : ""}${esc(c.name)}</span><button data-x="${i}" title="Usuń z listy">×</button></div>`).join("")
+  store.set("mxfbMaskList", JSON.stringify(masks.map(c => ({ name: c.name, key: c.key, video: !!c.video }))));
+  maskListEl.innerHTML = masks.map((c, i) => `<div class="li${i === maskCur ? " on" : ""}${c.url ? "" : " miss"}" data-i="${i}"><b>M${i + 1}</b><span title="${esc(c.name)}">${c.video ? "▶ " : ""}${esc(c.name)}</span><button data-x="${i}" title="Usuń z listy">×</button></div>`).join("")
     || `<div class="note" style="margin:0">Brak masek. Dodaj obrazy albo wideo (jasność = kolejność wipe).</div>`;
 }
 const setRate = (v, r) => { v.defaultPlaybackRate = r; v.playbackRate = r; };
 function selectMask(i, start = null) {       // start = scena maski {t, s}; bez sceny: włącza tryb wipe z maską
   const c = masks[i]; if (!c) return;
+  if (!c.url) { msg(`M${i + 1} „${c.name}”: brak pliku. Dodaj go przyciskiem „+ Dodaj maski…”.`); return; }
   if (maskVid && maskVid !== c.vid) maskVid.pause();
   maskCur = i; maskKey = c.key; maskURL = c.url; mPending = null;
   const done = () => { hasMask = true; if (!start) { setParam("wipeShape", 10); setParam("mode", 2);
@@ -1497,20 +1517,15 @@ maskListEl.onclick = e => {
     if (c.vid) { c.vid.pause(); c.vid.removeAttribute("src"); c.vid.load(); }
     if (i === maskCur) { maskCur = -1; maskVid = null; hasMask = false; maskKey = null; }
     else if (i < maskCur) maskCur--;
-    URL.revokeObjectURL(c.url); masks.splice(i, 1); renderMasks(); maskBank.render(); return;
+    if (c.url) URL.revokeObjectURL(c.url); masks.splice(i, 1); renderMasks(); maskBank.render(); return;
   }
   const r = e.target.closest(".li"); if (r) selectMask(+r.dataset.i);
 };
+try { placeholders(masks, JSON.parse(store.get("mxfbMaskList") || "[]"), "m:"); } catch (e) {}
 document.getElementById("maskFile").onchange = e => {
-  let first = -1;
-  for (const f of e.target.files) {
-    const key = "m:" + f.name + ":" + f.size;
-    let i = masks.findIndex(c => c.key === key);
-    if (i < 0) { masks.push({ name: f.name, key, url: URL.createObjectURL(f), video: f.type.startsWith("video/") }); i = masks.length - 1; }
-    if (first < 0) first = i;
-  }
+  const r = addFiles(masks, e.target.files, "m:", f => ({ video: f.type.startsWith("video/") }));
   e.target.value = "";
-  if (first >= 0) { selectMask(first); maskBank.render(); }
+  if (r.first >= 0) { selectMask(r.first); maskBank.render(); renderMasks(); if (r.msg) msg(r.msg); }
 };
 // ---------------------------------------------------------------- banki 8 pól (sceny maski, sceny całości)
 // Puste pole = zapis, pełne = przywołanie, Shift+klik = nadpisz, prawy klik = wyczyść.
@@ -1763,11 +1778,22 @@ document.getElementById("pfProject").onclick = () => downloadJSON({
   format: "mx-video-lab project", version: 1, sliders: sliderSnap(),
   shapes: genObjs, scenePresets: presetSlots, clipScenes: scenes, maskScenes, figScenes, shapePresets,
   sync, keyColor: keyIn.value, loops, midi: midiMapObj("projekt"),
+  clipList: clips.map(c => ({ name: c.name, key: c.key })), maskList: masks.map(c => ({ name: c.name, key: c.key, video: !!c.video })),
 }, `mx-projekt-${stamp()}.json`);
 const isNum = x => typeof x === "number" && isFinite(x);
 const okScene = x => x && typeof x.k === "string" && isNum(x.t) && isNum(x.s) && x.s > 0 ? { k: x.k, t: x.t, s: x.s } : null;
 const okSliders = x => { if (!x || typeof x !== "object") return null; const o = {}; for (const k in x) if (inputs[k] && isNum(x[k])) o[k] = x[k]; return o; };
 const fill8 = (dst, src, f) => { if (!Array.isArray(src)) return false; for (let i = 0; i < 8; i++) dst[i] = src[i] ? f(src[i]) : null; return true; };
+function placeholdersKeep(list, src, prefix, have) {   // nowa kolejność z projektu; wczytane pliki zostają, reszta na koniec
+  const out = [];
+  for (const x of src.slice(0, 200)) {
+    if (!x || typeof x.key !== "string" || !x.key.startsWith(prefix) || out.some(c => c.key === x.key)) continue;
+    out.push(have.get(x.key) || { name: String(x.name || x.key.slice(2)).slice(0, 200), key: x.key, url: null, video: !!x.video });
+    have.delete(x.key);
+  }
+  for (const c of have.values()) out.push(c);
+  list.length = 0; list.push(...out);
+}
 function applyProject(d) {
   if (!d || typeof d !== "object" || !d.sliders && !d.clipScenes && !d.scenePresets) throw new Error("to nie jest plik presetu ani projektu MX lab");
   const done = [];
@@ -1787,6 +1813,21 @@ function applyProject(d) {
     store.set("mxfbSync", JSON.stringify(sync)); done.push("sync");
   }
   if (/^#[0-9a-f]{6}$/i.test(d.keyColor || "")) setKey(d.keyColor);
+  if (Array.isArray(d.clipList)) {               // lista klipów z projektu: obecne pliki zostają, reszta jako „brak pliku”
+    const have = new Map(clips.filter(c => c.url).map(c => [c.key, c]));
+    const cur = clipCur >= 0 ? clips[clipCur]?.key : null;
+    placeholdersKeep(clips, d.clipList, "f:", have);
+    clipCur = cur ? clips.findIndex(c => c.key === cur) : -1;
+    renderClips(); renderScenes(); done.push("lista klipów");
+  }
+  if (Array.isArray(d.maskList)) {
+    const have = new Map(masks.filter(c => c.url).map(c => [c.key, c]));
+    const cur = maskCur >= 0 ? masks[maskCur]?.key : null;
+    placeholdersKeep(masks, d.maskList, "m:", have);
+    maskCur = cur ? masks.findIndex(c => c.key === cur) : -1;
+    if (maskCur < 0 && cur) { maskVid = null; hasMask = false; }
+    renderMasks(); maskBank.render(); done.push("lista masek");
+  }
   if (d.loops && typeof d.loops === "object") {
     for (const k in d.loops) { const L = d.loops[k]; if (!L || typeof k !== "string") continue;
       const n = x => isNum(x) && x >= 0 ? x : null;
@@ -1801,7 +1842,11 @@ function applyProject(d) {
 document.getElementById("pfImpBtn").onclick = () => document.getElementById("pfImp").click();
 document.getElementById("pfImp").onchange = async e => {
   const f = e.target.files[0]; if (!f) return; e.target.value = "";
-  try { const r = applyProject(JSON.parse(await f.text())); msg(`Wczytano „${f.name}”: ${r.join(", ") || "nic"}.`); }
+  try {
+    const r = applyProject(JSON.parse(await f.text()));
+    const mc = clips.filter(c => !c.url).length, mm = masks.filter(c => !c.url).length;
+    msg(`Wczytano „${f.name}”: ${r.join(", ") || "nic"}.` + (mc || mm ? ` Brakuje plików: klipy ${mc}, maski ${mm}. Dodaj je w zakładce Klipy (można zaznaczyć wszystkie naraz), wskoczą na swoje miejsca.` : ""));
+  }
   catch (err) { msg("Nie udało się wczytać pliku: " + err.message); }
 };
 addEventListener("keydown", e => {
