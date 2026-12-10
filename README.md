@@ -4,6 +4,103 @@ Narzędzia do pracy z analogowymi mikserami wideo **Panasonic WJ-MX10** i **WJ-M
 emulator analogowego feedbacku, plansze testowe z analizą obrazu z grabbera
 oraz szkic sterowania MX10 przez MIDI.
 
+## Mini manual
+
+**Otwórz:** https://koswir.github.io/mx-video-lab/ w Chrome. Nic nie trzeba instalować.
+
+![Panel emulatora](docs/panel.jpg)
+
+### Pierwsze 5 minut
+
+1. Po otwarciu strony pętla już działa. Wejściem jest generator figur, a obraz z wyjścia wraca na wejście w każdej klatce.
+2. Ruszaj **Feedback** (zakładka Mikser, sekcja Mikser), **Wzmocnienie Y** i **Faza / hue** (Tor analogowy),
+   **Skala** i **Obrót** (Geometria). Feedback blisko 1 z wzmocnieniem trochę powyżej 1 daje klasyczne „tunele”.
+3. Nie wiesz, od czego zacząć? Sekcja **Losowanie**: Mikser, Figury, Wipe, Glitche albo 🎲 Wszystko.
+4. Coś poszło za daleko: **Ctrl+Z** cofa, **Wyczyść pętlę** (`R`) zeruje obraz, **⟲ reset** przy nagłówku
+   przywraca sekcję, a dwuklik na suwaku przywraca jego wartość domyślną.
+5. Fajny stan zapisz w **Scenach (cały obraz)**: klik w pusty slot = zapis, klik w zapisany = powrót.
+
+### Jak obsługiwać suwaki
+
+| Akcja | Efekt |
+|---|---|
+| dwuklik na suwaku | wartość domyślna |
+| klik na liczbie po prawej, wpisz, Enter | dokładna wartość z klawiatury (Esc anuluje) |
+| Ctrl/Alt + przeciąganie | 10× dokładniej |
+| Shift + przeciąganie | 50× dokładniej |
+| kółko myszy (w Control layout zawsze, w zwykłym widoku z Ctrl/Alt/Shift) | mały krok |
+| ● obok suwaka albo przycisku | MIDI learn: kliknij, potem rusz gałką albo uderz w pad |
+
+### Zakładki
+
+| Zakładka | Do czego |
+|---|---|
+| **Mikser** | wejście, pętla (wyczyść, freeze, reset, cofnij), losowanie, wyjście i widok, master, sceny, wszystkie parametry pętli |
+| **Glitch** | zbendowane urządzenia: circuit bending, sygnał CVBS, oscylator, wejście bez synchro, bufor cyfrowy; sceny glitchy |
+| **Kamera** | feedback optyczny: monitor CRT w pętli i kamera (CCD, CMOS, lampy Newvicon i Saticon) |
+| **Klipy** | pliki wideo i YouTube jako wejście, skrecz, pętla IN/OUT, sceny klipów; maski wipe |
+| **Figury** | edytor figur generatora, tekst jako figura, figury jako kształt wipe |
+| **Mod** | LFO i audio (mikrofon, interfejs) ruszają parametrami bez przesuwania suwaków |
+| **Makro** | jedno pokrętło rusza kilkoma parametrami, każdym w swoim zakresie (precyzyjne MIDI) |
+| **CRT** | wygląd podglądu: monitor CRT, maska, scanlines, wypukłość (nie wraca do pętli) |
+
+### Sceny, morph i transform
+
+- Banki po 8 scen: cały obraz, glitche, modulacja, klipy, maski, figury. Klik w pusty = zapis, klik = przywołanie,
+  Shift+klik = nadpisz, prawy klik = wyczyść.
+- **Morph [s]**: czas płynnego przejścia przy przywołaniu sceny.
+- **Transform**: Alt+klik na scenie ustawia ją jako cel (przerywana ramka). Suwak Transform 0…1 przechodzi ręcznie
+  od bieżącej sceny do celu. Zapis w połowie drogi daje nową scenę ze stanem pośrednim.
+- **Master 1–8** odpala naraz scenę N we wszystkich bankach z zaznaczonym „sync z masterem”.
+
+### Makra w 30 sekund
+
+Ustaw stan początkowy → **● Learn** → przestaw suwaki do stanu końcowego → **■ Learn**. Suwak makra 0…1 przechodzi
+teraz między tymi stanami. Wąski zakres (np. feedback 0,90–0,95) daje 128 kroków MIDI na krótkim odcinku.
+
+### Praca na żywo
+
+- **Control layout**: mały podgląd i wszystkie parametry naraz, bez przewijania.
+  **Wyjście na 2. monitor** (`O`): osobne okno z samym obrazem na projektor albo HDMI.
+- **Skórka** (Wyjście i widok): nowoczesna (domyślna), rack studyjny, fosfor / OSD, Panasonic beż, klasyczna.
+- **Nagrywaj** (`N`): zapis obrazu do pliku wideo.
+- **Projekt → plik** zapisuje wszystko (suwaki, sceny, figury, modulację, makra, mapę MIDI); **Wczytaj z pliku** przywraca.
+
+![Control layout](docs/control_layout.jpg)
+
+### Klawiatura
+
+| Klawisz | Akcja | Klawisz | Akcja |
+|---|---|---|---|
+| `Ctrl+Z` / `Ctrl+Shift+Z`, `Ctrl+Y` | cofnij / ponów | `Spacja` | play / pauza klipu |
+| `R` | wyczyść pętlę | `←` `→` | klatka wstecz / naprzód (Shift 10, Alt 30) |
+| `S` | freeze | `1`–`8` | sceny klipów (Shift = zapis) |
+| `M` | losuj mikser | `F` | pełny ekran |
+| `G` | losuj figury | `O` | wyjście na 2. monitor |
+| `W` | losuj wipe | `A` | następne proporcje obrazu |
+| `X` | losuj glitche | `C` | CRT wł/wył |
+| `L` | losuj wszystko | `N` | nagrywanie |
+| `Z` | następny zestaw figur | `P` | pipeta (kolor chroma key) |
+| `H` | ukryj / pokaż panel | `Esc` | przerwij MIDI learn / pipetę |
+
+### MIDI: domyślne pady (nuty)
+
+| Nuty | Bank |
+|---|---|
+| 36–43 | sceny klipów |
+| 44–51 | sceny figur |
+| 52–59 | sceny masek |
+| 60–67 | sceny całego obrazu |
+| 68–75 | master 1–8 |
+| 76–83 | sceny modulacji |
+| 84–91 | sceny glitchy |
+
+Gałki (CC) przypisujesz przez ● przy suwaku. Mapę MIDI zapiszesz pod nazwą albo do pliku .json (sekcja Mapa MIDI).
+
+Szczegółowy opis wszystkich funkcji jest niżej.
+
+---
+
 ## 1. Emulator feedbacku (`index.html`)
 
 **Uruchom:** https://koswir.github.io/mx-video-lab/ (w Chrome)
