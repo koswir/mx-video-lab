@@ -60,7 +60,8 @@ teraz między tymi stanami. Wąski zakres (np. feedback 0,90–0,95) daje 128 kr
 
 ### Praca na żywo
 
-- **Control layout**: mały podgląd i wszystkie parametry naraz, bez przewijania.
+- **Control layout**: mały podgląd i wszystkie parametry naraz, bez przewijania. Strona 2 to figury: przyciski, sceny
+  i zestawy figur pod podglądem, a karty figur w siatce obok.
   **Wyjście na 2. monitor** (`O`): osobne okno z samym obrazem na projektor albo HDMI.
 - **Skórka** (Wyjście i widok): nowoczesna (domyślna), rack studyjny, fosfor / OSD, Panasonic beż, klasyczna.
 - **Nagrywaj** (`N`): zapis obrazu do pliku wideo.

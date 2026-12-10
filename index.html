@@ -118,14 +118,24 @@
   body.ctl .obj { padding:3px 5px; margin:3px 0; } body.ctl .obj .row { grid-template-columns:70px 1fr 30px; }
   body.ctl .obj-h { margin-bottom:2px; } body.ctl .li { padding:1px 5px; margin:1px 0; }
   /* tytuły sekcji w control layout siedzą w pierwszym bloku sekcji, więc nie zostają same na dole kolumny */
-  body.ctl #tabClips > h2:first-of-type::before, body.ctl #tabCrt > div:nth-of-type(2)::before, body.ctl #tabShapes > div:nth-of-type(2)::before,
+  body.ctl #tabClips > h2:first-of-type::before, body.ctl #tabCrt > div:nth-of-type(2)::before, body.ctl #tabShapes > div:nth-of-type(2) > div:first-child::before,
   body.ctl #tabMod > div:nth-of-type(2)::before, body.ctl #tabMacro > div:nth-of-type(2)::before, body.ctl #tabGlitch > div:nth-of-type(2)::before, body.ctl #tabCam > div:nth-of-type(2)::before {
     display:block; font-size:12px; font-weight:bold; color:#4c8; margin:6px 0 1px; letter-spacing:0; text-transform:none; }
   body.ctl #tabClips > h2:first-of-type::before { content:"KLIPY"; } body.ctl #tabCrt > div:nth-of-type(2)::before { content:"CRT"; }
-  body.ctl #tabShapes > div:nth-of-type(2)::before { content:"FIGURY"; } body.ctl #tabMod > div:nth-of-type(2)::before { content:"MODULACJA"; }
+  body.ctl #tabShapes > div:nth-of-type(2) > div:first-child::before { content:"FIGURY"; } body.ctl #tabMod > div:nth-of-type(2)::before { content:"MODULACJA"; }
   body.ctl #tabMacro > div:nth-of-type(2)::before { content:"MAKRO"; } body.ctl .mac .mtg { margin:1px 0; } body.ctl .mac .mtg input, body.ctl .mac .mtg select { font-size:10px; padding:0 2px; }
   body.ctl #tabGlitch > div:nth-of-type(2)::before { content:"GLITCH"; } body.ctl #tabCam > div:nth-of-type(2)::before { content:"KAMERA I MONITOR W PĘTLI"; }
   body.ctl .thumb { margin:2px 0; }
+  /* Control layout, strona 2: figury jako siatka kart, sterowanie figurami pod podglądem */
+  body.ctl.ctlp2 #ui { columns:auto; overflow-y:auto; padding-left:calc(var(--pvw, 232px) + 28px); }
+  body.ctl.ctlp2 #ui::before { display:none; }
+  body.ctl.ctlp2 #ui > div { --rh:15px; }
+  body.ctl.ctlp2 #ui > div:not(#tabShapes):not(.ctlOff):not(#msg) { columns:240px; column-gap:16px; margin-bottom:12px; }
+  body.ctl.ctlp2 #ui > div#tabShapes[hidden], body.ctl.ctlp2 #ui > div#tabShapes { display:flex !important; gap:28px; align-items:flex-start; margin-left:calc(12px - var(--pvw, 232px) - 28px); break-before:auto; }
+  body.ctl.ctlp2 #shapesSide { width:var(--pvw, 232px); flex:none; padding-top:var(--pvh, 200px); }
+  body.ctl.ctlp2 #objH { display:none; }
+  body.ctl.ctlp2 #objList { flex:1; min-width:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px 12px; align-content:start; }
+  body.ctl.ctlp2 #objList .obj { margin:0; }
   /* ================================================================ skórki (body[data-skin]) */
   body[data-skin] { background:var(--bg); color:var(--fg); font-family:var(--font); }
   body[data-skin] #ui { background:var(--panel); border-left-color:var(--line); }
@@ -367,6 +377,7 @@
   </div>
   <div id="tabShapes" hidden>
     <div class="note" style="margin-top:0">Figury generatora (wejście „figury”). Zmiany widać od razu. „w obrazie” = figura widoczna na wejściu, „wipe” = figura tworzy kształt wipe.</div>
+    <div id="shapesSide">
     <div>
       <button id="objAdd">+ Dodaj figurę</button>
       <button id="objStopAll">⏸ Zatrzymaj wszystkie</button>
@@ -382,7 +393,8 @@
     <div><button id="presNext" title="Następny zapisany zestaw (klawisz Z)">Następny zestaw ▸</button><button class="learn" data-act="presNext" title="MIDI learn">●</button>
       <button id="presExp" title="Pobierz wszystkie zestawy jako plik .json">Eksport</button>
       <label><button id="presImpBtn" type="button">Import</button><input type="file" id="presImp" accept=".json,application/json" hidden></label></div>
-    <h2>Figury</h2>
+    </div>
+    <h2 id="objH">Figury</h2>
     <div id="objList"></div>
   </div>
 </div>
@@ -2497,6 +2509,7 @@ function ctlApply() {
   pgBtns[0].textContent = "1: " + CTL_TABS.filter(t => !ctlP2.includes(t)).map(t => CTL_NAMES[t]).join(" · ");
   pgBtns[1].textContent = "2: " + CTL_TABS.filter(t => ctlP2.includes(t)).map(t => CTL_NAMES[t]).join(" · ");
   pgBtns.forEach((b, i) => b.classList.toggle("on", ctlPage === i + 1));
+  document.body.classList.toggle("ctlp2", isCtl() && ctlPage === 2);
 }
 function ctlFit() {                          // podgląd = szerokość pierwszej kolumny panelu, 4:3
   if (!isCtl()) { viewEl.style.width = viewEl.style.height = ""; return; }
@@ -2505,7 +2518,7 @@ function ctlFit() {                          // podgląd = szerokość pierwszej
   const w = ctlColW || 232, h = Math.round(w * 3 / 4);
   Object.assign(viewEl.style, { width: w + "px", height: h + "px" });
   Object.assign(document.getElementById("ctlPages").style, { top: h + 14 + "px", width: w + "px" });
-  uiEl.style.setProperty("--pvh", h + 34 + "px");
+  uiEl.style.setProperty("--pvh", h + 34 + "px"); uiEl.style.setProperty("--pvw", w + "px");
 }
 function ctlFill() {                        // wolne miejsce na dole ostatniej kolumny: rozsuń wiersze, aż kolumny wypełnią ekran
   const fits = () => uiEl.scrollWidth <= uiEl.clientWidth + 2;
