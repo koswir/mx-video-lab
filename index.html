@@ -105,7 +105,8 @@
   body.ctl button, body.ctl select { padding:1px 4px; font-size:11px; }
   body.ctl .obj { padding:3px 5px; margin:3px 0; } body.ctl .obj .row { grid-template-columns:70px 1fr 30px; }
   body.ctl .obj-h { margin-bottom:2px; } body.ctl .li { padding:1px 5px; margin:1px 0; }
-  body.ctl #tabClips::before, body.ctl #tabCrt::before, body.ctl #tabShapes::before, body.ctl #tabMod::before, body.ctl #tabGlitch::before { margin:6px 0 1px; }
+  body.ctl #tabClips::before, body.ctl #tabCrt::before, body.ctl #tabShapes::before, body.ctl #tabMod::before, body.ctl #tabGlitch::before, body.ctl #tabCam::before { margin:6px 0 1px; }
+  body.ctl #tabCam::before { display:block; font-size:12px; font-weight:bold; color:#4c8; content:"KAMERA I MONITOR W PĘTLI"; }
   body.ctl #tabGlitch::before { display:block; font-size:12px; font-weight:bold; color:#4c8; content:"GLITCH"; }
   body.ctl #tabMod::before { display:block; font-size:12px; font-weight:bold; color:#4c8; content:"MODULACJA"; }
   body.ctl .thumb { margin:2px 0; }
@@ -116,7 +117,7 @@
 <div id="view"><div id="yt"><div id="ytPlayer"></div></div><div id="cover"></div><canvas id="c" width="960" height="720"></canvas></div>
 <div id="ui">
   <h1>MX feedback — pętla PROGRAM OUT → SOURCE</h1>
-  <div class="tabs"><button data-tab="tabMain" class="on">Mikser</button><button data-tab="tabGlitch">Glitch</button><button data-tab="tabClips">Klipy</button><button data-tab="tabShapes">Figury</button><button data-tab="tabMod">Mod</button><button data-tab="tabCrt">CRT</button></div>
+  <div class="tabs"><button data-tab="tabMain" class="on">Mikser</button><button data-tab="tabGlitch">Glitch</button><button data-tab="tabCam">Kamera</button><button data-tab="tabClips">Klipy</button><button data-tab="tabShapes">Figury</button><button data-tab="tabMod">Mod</button><button data-tab="tabCrt">CRT</button></div>
   <div id="msg"></div>
   <div id="tabMain">
   <div>
@@ -220,6 +221,11 @@
     <div><button id="glitchRand" title="Losowe 2–4 glitche w umiarkowanych ilościach, z losowym kierunkiem (klawisz X)">🎲 Losuj glitche</button><button class="learn" data-act="glRand" title="MIDI learn">●</button>
       <button id="glitchReset" title="Wszystkie glitche do wartości domyślnych">⟲ Reset glitchy</button><button class="learn" data-act="glOff" title="MIDI learn">●</button></div>
     <div id="glitchSliders"></div>
+  </div>
+  <div id="tabCam" hidden>
+    <div class="note" style="margin-top:0">Feedback optyczny: obraz z pętli trafia na monitor w pętli (osobna emulacja CRT), a kamera go filmuje i oddaje do miksera. Kadr kamery (skala, obrót, perspektywa) ustawiasz w Geometrii. Lag i pamięć działają w lampach, smuga w CCD, rolling shutter w CMOS.</div>
+    <div><button id="camReset" title="Kamera i monitor w pętli do wartości domyślnych">⟲ Reset kamery</button></div>
+    <div id="camSliders"></div>
   </div>
   <div id="tabMod" hidden>
     <div class="note" style="margin-top:0">Źródła modulacji ruszają parametrami bez przesuwania suwaków (zmodulowane mają niebieską etykietę). Amount 1 = cały zakres suwaka. Audio: pasmo, próg (sygnał poniżej nie moduluje), zakres dB ponad progiem = pełna modulacja, attack/release = wygładzanie.</div>
@@ -346,6 +352,24 @@ const P = [
   ["glChroma","Pasy koloru",        0, 1,   0,   .001, "Bufor cyfrowy i synchro"],
   ["glDrop", "Szum w polach (titler)",0, 1,  0,   .001, "Bufor cyfrowy i synchro"],
   ["glRate", "Tempo zakłóceń",      0, 1,   .3,  .001, "Bufor cyfrowy i synchro"],
+  ["camOn", "Kamera i monitor w pętli", 0, 1, 0, 1, "Kamera w pętli"],
+  ["camType", "Przetwornik", 0, 3, 2, 1, "Kamera w pętli"],
+  ["camFocus", "Ostrość (rozmycie)", 0, 1, 0.2, 0.001, "Kamera w pętli"],
+  ["camGain", "Przysłona / wzmocnienie", 0.5, 2, 1.05, 0.001, "Kamera w pętli"],
+  ["camWB", "Balans bieli", -1, 1, 0, 0.001, "Kamera w pętli"],
+  ["camVig", "Winieta obiektywu", 0, 1, 0.3, 0.001, "Kamera w pętli"],
+  ["camBarrel", "Dystorsja obiektywu", -1, 1, 0, 0.001, "Kamera w pętli"],
+  ["camNoise", "Szum przetwornika", 0, 0.2, 0.008, 0.0005, "Kamera w pętli"],
+  ["camLag", "Lag / smużenie (lampa)", 0, 1, 0.6, 0.001, "Kamera w pętli"],
+  ["camBurn", "Pamięć / wypalenie (lampa)", 0, 1, 0.3, 0.001, "Kamera w pętli"],
+  ["camSmear", "Smuga pionowa (CCD)", 0, 1, 0.4, 0.001, "Kamera w pętli"],
+  ["camRoll", "Rolling shutter (CMOS)", 0, 1, 0.35, 0.001, "Kamera w pętli"],
+  ["lmScan", "Scanlines", 0, 1, 0.5, 0.001, "Monitor w pętli"],
+  ["lmMask", "Maska RGB", 0, 1, 0.3, 0.001, "Monitor w pętli"],
+  ["lmCurve", "Wypukłość", 0, 1, 0.3, 0.001, "Monitor w pętli"],
+  ["lmGlow", "Poświata", 0, 1, 0.3, 0.001, "Monitor w pętli"],
+  ["lmBri", "Jasność", -0.3, 0.3, 0, 0.001, "Monitor w pętli"],
+  ["lmCon", "Kontrast", 0.5, 2, 1, 0.001, "Monitor w pętli"],
   ["crt",      "CRT wł/wył",        0, 1,   0,   1,    "Monitor i CRT (tylko podgląd i nagranie)"],
   ["crtBlur",  "Rozmycie PAL",      0, 1,   .45, .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
   ["crtScan",  "Scanlines",         0, 1,   .55, .01,  "Monitor i CRT (tylko podgląd i nagranie)"],
@@ -378,6 +402,7 @@ let morph = null;                            // trwające przejście między sce
 const MODES = ["mix", "luma key", "wipe", "key odwr.", "chroma"];
 const SHAPES = ["koło", "kwadrat", "romb", "gwiazda", "krzyż", "poziomy", "pionowy", "ukos", "żaluzje", "zegar", "maska", "figury"];
 const INPUTS = ["figury", "klip", "grabber", "czarne"], INPUT_V = ["gen", "clip", "cam", "black"];
+const CAM_TYPES = ["CCD", "CMOS", "Newvicon (lampa)", "Saticon (lampa)"];
 const DIRS = ["→ w prawo", "← w lewo", "↑ w górę", "↓ w dół", "losowo"];
 const injHz = p => .1 * 10 ** (p * 7.7);      // 0.1 Hz … 5 MHz, skala logarytmiczna
 const MASK_TYPES = ["Trinitron (aperture grille)", "Shadow mask (delta)", "Slot mask (TV)", "PVM/BVM (gęsta)"];
@@ -385,11 +410,13 @@ const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mspeed: v => (2
   keyPan: v => v ? "mix" : "wzmoc.", crtMaskType: v => MASK_TYPES[v],
   injFreq: v => { const f = injHz(v); return f >= 1e6 ? (f / 1e6).toFixed(2) + " MHz" : f >= 1e3 ? (f / 1e3).toFixed(1) + " kHz" : f >= 10 ? f.toFixed(1) + " Hz" : f.toFixed(2) + " Hz"; },
   bDir: v => DIRS[v], bDirSpd: v => (.1 * 200 ** v).toFixed(2) + "/s", gDirSpd: v => (.1 * 200 ** v).toFixed(2) + "/s", aNegaY: v => v ? "tak" : "nie (też kolor)", gDir: v => DIRS[v],
+  camOn: v => v ? "wł." : "wył.", camType: v => CAM_TYPES[v],
   injShape: v => ["sinus", "kwadrat", "piła", "szum S&H"][v], injTo: v => ["jasność", "kolor", "synchro H"][v],
   sDbMode: v => ["wył.", "odwróć bit", "bit = 0", "bit = 1"][v], sDbBit: v => "D" + v + " (" + (1 << v) + ")" };
 let grp = "";
 for (const [k, lab, mn, mx, d, st, g, curve] of P) {
-  const gl = /^(Circuit bending|Sygnał CVBS|Oscylator|Wejście bez synchro|Bufor cyfrowy)/.test(g) ? document.getElementById("glitchSliders") : sl;
+  const gl = /^(Circuit bending|Sygnał CVBS|Oscylator|Wejście bez synchro|Bufor cyfrowy)/.test(g) ? document.getElementById("glitchSliders")
+    : /w pętli$/.test(g) ? document.getElementById("camSliders") : sl;
   const box = BOXES[g] ? document.getElementById(BOXES[g]) : gl;
   if (g !== grp && !BOXES[g]) { grp = g; gl.insertAdjacentHTML("beforeend", `<h2>${g}<button class="grpReset" data-g="${g}" title="Przywróć domyślne wartości tej sekcji">⟲ reset</button></h2>`); }
   const mid = (mn + mx) / 2, half = (mx - mn) / 2;
@@ -441,6 +468,7 @@ function randomGlitch() {
   msg("Glitche: " + picked.map(k => P.find(p => p[0] === k)[1]).join(", ") + ".");
 }
 document.getElementById("glitchRand").onclick = randomGlitch;
+document.getElementById("camReset").onclick = () => resetKeys(P.filter(p => /w pętli$/.test(p[6])).map(p => p[0]), "kamera i monitor w pętli");
 document.querySelectorAll(".grpReset").forEach(b => b.onclick = () => resetKeys(P.filter(p => p[6] === b.dataset.g).map(p => p[0]), b.dataset.g));
 document.getElementById("mixReset").onclick = () => resetKeys(P.filter(p => MIX_GROUPS.includes(p[6])).map(p => p[0]), "wszystkie parametry miksera");
 document.getElementById("crtReset").onclick = () => resetKeys(P.filter(p => BOXES[p[6]] === "crtSliders").map(p => p[0]), "CRT i monitor");
@@ -891,7 +919,67 @@ function prog(vs, fs) {
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw gl.getProgramInfoLog(p);
   return p;
 }
-const pLoop = prog(VS, FS), pShow = prog(VS, FS_SHOW);
+// Kamera filmuje monitor w pętli: monitor (CRT) -> obiektyw -> przetwornik -> pamięć przetwornika (lag, wypalenie).
+// Tekstura pamięci: rgb = obraz z bezwładnością, a = długa pamięć lampy (wypalenie). Dither, żeby 8 bit nie "zamrażał" powolnych zmian.
+const FS_CAM = `#version 300 es
+precision highp float; in vec2 uv; out vec4 o;
+uniform sampler2D uSrc, uMem; uniform vec2 res; uniform float t;
+uniform float camType, camFocus, camGain, camWB, camVig, camBarrel, camNoise, camLag, camBurn, camSmear, camRoll;
+uniform float lmScan, lmMask, lmCurve, lmGlow, lmBri, lmCon;
+float hs(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float ht(vec2 p){ return hs(p + fract(t * 7.13) * 97.); }
+float lum(vec3 c){ return dot(c, vec3(.299, .587, .114)); }
+vec3 monitor(vec2 m){                        // punkt na szkle monitora w pętli
+  vec2 c = m - .5, q = .5 + c * (1. + lmCurve * .35 * dot(c, c)) * (1. - lmCurve * .04);
+  if (q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1.) return vec3(0.);
+  float e = smoothstep(0., .006, q.x) * smoothstep(0., .006, 1. - q.x) * smoothstep(0., .006, q.y) * smoothstep(0., .006, 1. - q.y);
+  vec3 col = texture(uSrc, q).rgb;
+  if (lmGlow > 0.) { vec3 g = (texture(uSrc, q + vec2(.007, 0.)).rgb + texture(uSrc, q - vec2(.007, 0.)).rgb
+      + texture(uSrc, q + vec2(0., .009)).rgb + texture(uSrc, q - vec2(0., .009)).rgb) * .25; col += g * g * lmGlow * .9; }
+  col = (col - .5) * lmCon + .5 + lmBri;
+  float s = sin(fract(q.y * 288.) * 3.14159);                                  // 288 linii półobrazu; kamera łapie mory
+  col *= mix(1., 1.39 * pow(s, 1.5), lmScan);                                  // średnio bez straty jasności
+  float i = mod(floor(q.x * 720.), 3.);                                        // pionowe paski luminoforu
+  vec3 mk = vec3(i < .5, i > .5 && i < 1.5, i > 1.5);
+  col *= mix(vec3(1.), .45 + mk * 1.65, lmMask);
+  return max(col, 0.) * e;
+}
+void main(){
+  bool tube = camType > 1.5;
+  vec2 c = uv - .5, l = .5 + c * (1. + camBarrel * .3 * dot(c, c));            // obiektyw: dystorsja beczkowa / poduszkowa
+  float r = (camFocus + (tube ? .25 : 0.)) * .006;                              // lampy są miększe
+  vec3 cur = monitor(l) * .4;
+  for (int k = 0; k < 6; k++) { float a = float(k) * 1.0472; cur += monitor(l + vec2(cos(a), sin(a) * 1.25) * r) * .1; }
+  cur *= camGain * (1. - camVig * dot(c, c) * 1.6);
+  cur *= vec3(1. + camWB * .18, 1., 1. - camWB * .18);                          // balans bieli: ciepło / zimno
+  if (camType < .5 && camSmear > 0.) {                                          // CCD: przepełnione piksele ciekną pionowo
+    float sm = 0.; for (int k = 0; k < 16; k++) sm += max(lum(texture(uSrc, vec2(l.x, (float(k) + .5) / 16.)).rgb * camGain) - .8, 0.);
+    cur += vec3(.95, .95, 1.) * sm / 16. * camSmear * 6.;
+  }
+  if (camType > .5 && camType < 1.5) {                                          // CMOS: pas migotania (niezsynchronizowany z monitorem) i szum stały kolumn
+    cur *= 1. - camRoll * .45 * (.5 + .5 * sin((uv.y - t * .37) * 6.2832));
+    cur += (hs(vec2(floor(uv.x * res.x), 3.)) - .5) * camNoise * .6;
+  }
+  float nz = camNoise * (tube ? 1.6 - lum(cur) : 1.);                           // lampy szumią w cieniach
+  cur += vec3(ht(uv * res), ht(uv * res + 3.1), ht(uv * res + 7.7)) * nz - nz * .5;
+  vec4 mem = texture(uMem, uv);
+  vec3 outc = cur; float a = mem.a;
+  if (tube) {
+    vec3 k = camLag * (camType < 2.5 ? vec3(.93) : vec3(.93, .82, .7));         // Saticon: czerwony ciągnie się najdłużej
+    k *= 1. - .35 * lum(cur);                                                   // w cieniach lampa jest bardziej leniwa
+    outc = mix(cur, mem.rgb, k);
+    outc = max(outc, mem.rgb * camLag * .985 * step(.65, lum(mem.rgb)));       // ogony komet za jasnymi punktami
+    float L = lum(cur);
+    a += (L - a) * mix(.25, .006, camBurn);                                     // długa pamięć: powoli dogania obraz
+    outc += max(a - L, 0.) * camBurn * .9;                                      // dawny jasny obraz prześwituje (wypalenie)
+  } else {
+    outc = mix(cur, mem.rgb, camLag * .2);                                      // przetworniki półprzewodnikowe: prawie bez lagu
+    a = lum(cur);
+  }
+  float d = (hs(uv * res + fract(t) * 31.) - .5) / 255.;
+  o = vec4(clamp(outc + d, 0., 1.), clamp(a + d, 0., 1.));
+}`;
+const pLoop = prog(VS, FS), pShow = prog(VS, FS_SHOW), pCam = prog(VS, FS_CAM);
 gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
 gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -905,15 +993,21 @@ function tex(w, h) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return t;
 }
-const ring = [], fbos = [];
+const ring = [], fbos = [], camFbo = [];
 for (let i = 0; i < RING; i++) {
   ring.push(tex(W, H)); const f = gl.createFramebuffer(); fbos.push(f);
   gl.bindFramebuffer(gl.FRAMEBUFFER, f);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ring[i], 0);
 }
-function clearLoop() { for (const f of fbos) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT); } }
+function clearLoop() { for (const f of [...fbos, ...camFbo]) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT); } }
 clearLoop();
 const liveTex = tex(W, H), maskTex = tex(4, 4), figTex = tex(4, 4);
+const camTex = [tex(W, H), tex(W, H)];
+for (const tx of camTex) { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0); camFbo.push(f); }
+clearLoop();
+let camI = 0;
+const UC = {}; for (const n of ["uSrc", "uMem", "res", "t", ...P.map(p => p[0])]) UC[n] = gl.getUniformLocation(pCam, n);
 let liveW = W, liveH = H;
 const U = {}; for (const n of ["uLoop","uLive","uMask","uFig","hasFig","keyCol","hasMask","pick","res","t","aspect","liveScale","injPh","injL","injX",...P.map(p => p[0])]) U[n] = gl.getUniformLocation(pLoop, n);
 
@@ -1010,7 +1104,7 @@ randomGen();
 // ---------------------------------------------------------------- zakładki panelu
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
-  for (const id of ["tabMain", "tabGlitch", "tabClips", "tabShapes", "tabMod", "tabCrt"]) document.getElementById(id).hidden = id !== b.dataset.tab;
+  for (const id of ["tabMain", "tabGlitch", "tabCam", "tabClips", "tabShapes", "tabMod", "tabCrt"]) document.getElementById(id).hidden = id !== b.dataset.tab;
   if (b.dataset.tab === "tabShapes") renderObjs();
 });
 
@@ -1640,8 +1734,19 @@ function step() {
     const d = Math.min(RING - 1, Math.max(1, V.delay));
     const readIdx = (head - (d - 1) + RING) % RING;   // klatka sprzed d klatek
     const writeIdx = (head + 1) % RING;
+    let loopSrc = ring[readIdx];
+    if (EV.camOn > .5) {                            // kamera filmuje monitor w pętli, z pamięcią przetwornika
+      gl.useProgram(pCam);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ring[readIdx]); gl.uniform1i(UC.uSrc, 0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, camTex[camI]); gl.uniform1i(UC.uMem, 1);
+      gl.uniform2f(UC.res, W, H); gl.uniform1f(UC.t, t);
+      for (const p of P) if (UC[p[0]]) gl.uniform1f(UC[p[0]], EV[p[0]]);
+      camI ^= 1; gl.bindFramebuffer(gl.FRAMEBUFFER, camFbo[camI]); gl.viewport(0, 0, W, H);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      loopSrc = camTex[camI];
+    }
     gl.useProgram(pLoop);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, ring[readIdx]); gl.uniform1i(U.uLoop, 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, loopSrc); gl.uniform1i(U.uLoop, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, liveTex); gl.uniform1i(U.uLive, 1);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.uniform1i(U.uMask, 2);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, figTex); gl.uniform1i(U.uFig, 3); gl.uniform1f(U.hasFig, step.figWipe ? 1 : 0);
@@ -2109,8 +2214,8 @@ function thumbTick() {
 const ctlBtn = document.getElementById("ctlBtn");
 // Strony control layoutu: bez przewijania w bok. Strona 2 = Figury, a gdy strona 1 dalej się nie mieści,
 // przechodzą na nią kolejne sekcje (Mod, CRT, Klipy). Podgląd jest na obu stronach.
-const CTL_TABS = ["tabMain", "tabGlitch", "tabClips", "tabShapes", "tabMod", "tabCrt"], CTL_MOVE = ["tabShapes", "tabGlitch", "tabMod", "tabCrt", "tabClips"];
-const CTL_NAMES = { tabMain: "Mikser", tabGlitch: "Glitch", tabClips: "Klipy", tabShapes: "Figury", tabMod: "Mod", tabCrt: "CRT" };
+const CTL_TABS = ["tabMain", "tabGlitch", "tabCam", "tabClips", "tabShapes", "tabMod", "tabCrt"], CTL_MOVE = ["tabShapes", "tabCam", "tabGlitch", "tabMod", "tabCrt", "tabClips"];
+const CTL_NAMES = { tabMain: "Mikser", tabGlitch: "Glitch", tabCam: "Kamera", tabClips: "Klipy", tabShapes: "Figury", tabMod: "Mod", tabCrt: "CRT" };
 const uiEl = document.getElementById("ui"), pgBtns = [...document.querySelectorAll("#ctlPages button")];
 let ctlPage = 1, ctlP2 = ["tabShapes"], ctlColW = 0;
 const isCtl = () => document.body.classList.contains("ctl");
@@ -2275,7 +2380,7 @@ document.getElementById("pfImp").onchange = async e => {
 // Modulacja nie zmienia suwaków: co klatkę liczona jest kopia wartości (EV), która idzie do renderu.
 // Amount działa w skali suwaka (te same krzywe co gałka), 1 = cały zakres.
 const LFO_SHAPES = ["sinus", "trójkąt", "piła", "kwadrat", "losowy S&H", "losowy płynny"];
-const MOD_TARGETS = P.filter(([k, , , , , st]) => st < 1 && !FILM_KEYS.includes(k) && (U[k] || US[k] || k === "crtLineW")).map(p => p[0]);
+const MOD_TARGETS = P.filter(([k, , , , , st]) => st < 1 && !FILM_KEYS.includes(k) && (U[k] || US[k] || UC[k] || k === "crtLineW")).map(p => p[0]);
 // cele w figurach: "f<nr>.<pole>", np. f0.size = figura 1, rozmiar
 const FIG_TG = [["size", "Rozmiar"], ["cx", "Środek X"], ["cy", "Środek Y"], ["ax", "Ruch X"], ["ay", "Ruch Y"], ["spd", "Tempo"],
   ["rot", "Obrót"], ["kat", "Kąt"], ["pulse", "Puls"], ["light", "Jasność"], ["hue", "Odcień"]];

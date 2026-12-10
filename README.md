@@ -213,6 +213,32 @@ ustala się na szarości (w trybie mix przy feedbacku 0,5 na ok. 1/3 jasności).
 odwraca samą luminancję i zostawia kolory (zwykły negatyw odwraca też chrominancję, więc kolory przechodzą
 w dopełniające). Cyfrowy „Nega” z toru VIDEO1 zostaje bez zmian (przełącznik, po kwantyzacji).
 
+### Kamera i monitor w pętli (feedback optyczny)
+
+Zakładka **Kamera**. Przełącznik **Kamera i monitor w pętli** wstawia do pętli drugą emulację CRT i kamerę,
+która go filmuje: obraz z pętli → monitor w pętli → obiektyw → przetwornik (z pamięcią) → z powrotem do miksera.
+Kadr kamery (skala, obrót, pochylenie, skręt, ogniskowa) ustawiasz w Geometrii, tak jak dotąd.
+
+**Monitor w pętli**: scanlines (288 linii), maska RGB, wypukłość, poświata, jasność i kontrast. Ustawienia są
+niezależne od CRT podglądu w zakładce CRT. Kamera łapie scanlines i maskę, więc przy zoomie i obrocie
+powstaje mora jak przy filmowaniu prawdziwego monitora. Średnia jasność jest wyrównana, żeby pętla nie gasła.
+
+**Kamera w pętli**:
+- **Przetwornik**:
+  - **CCD**: ostry obraz, jasne punkty dają pionową smugę przez cały kadr (**Smuga pionowa (CCD)**).
+  - **CMOS**: ostry obraz, przesuwający się pas migotania, bo kamera nie jest zsynchronizowana z monitorem
+    (**Rolling shutter (CMOS)**), i stały szum kolumn.
+  - **Newvicon** (lampa): miękki obraz, mocna bezwładność, ruch zostawia smugi, a jasne punkty ogony komet.
+  - **Saticon** (lampa): jak Newvicon, ale kolory gasną w różnym tempie (czerwony ciągnie się najdłużej),
+    więc smugi są kolorowe.
+- **Lag / smużenie (lampa)**: bezwładność lampy, większa w cieniach. W CCD i CMOS działa tylko śladowo.
+- **Pamięć / wypalenie (lampa)**: długa pamięć: dawny jasny obraz prześwituje jeszcze długo po zmianie kadru.
+- **Ostrość**, **Przysłona / wzmocnienie**, **Balans bieli**, **Winieta**, **Dystorsja obiektywu**
+  (beczka/poduszka), **Szum przetwornika** (lampy szumią mocniej w cieniach).
+
+„⟲ Reset kamery” przywraca wartości domyślne; „Wyczyść pętlę” czyści też pamięć przetwornika.
+Wszystko da się modulować i zapisuje się w scenach całego obrazu.
+
 ### Zakładka Glitch
 
 Wszystkie zakłócenia są w osobnej zakładce **Glitch** (w Control layout też jako osobna sekcja), z przyciskiem
