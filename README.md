@@ -197,6 +197,20 @@ Działa jak kamera ustawiona krzywo do monitora w pętli: każde okrążenie dok
 ucieka w głąb jak tunel. Wartości są w stopniach na klatkę, suwak jest bardzo dokładny przy zerze
 (dwuklik = 0). Mała ogniskowa to szeroki kąt i mocna perspektywa, duża to prawie płasko.
 
+### Reaction-diffusion (wzór Turinga) w pętli
+
+Przy wysokim feedbacku, wzmocnieniu > 1 i mocnym peakingu pętla sama tworzy wzór reaction-diffusion:
+rozmycie działa jak dyfuzja, a peaking jak reakcja, która wzmacnia różnice. Skala wzoru zależy od promienia
+tych filtrów. Domyślnie peaking działa na sąsiednich pikselach i tylko poziomo, więc wzór jest drobny,
+gęsty i ułożony w poziome prążki.
+
+- **Rozmycie w pętli [px]** (Tor analogowy, 0–12): rozmycie 2D przed peakingiem. Im większe, tym grubsze
+  i rzadsze plamy i komórki, a wzór przestaje być poziomy. 0 = dawne zachowanie.
+- **Peaking: otoczenie (× rozmycie)**: promień, z którym peaking porównuje punkt (1,3–4 × rozmycie).
+  Mniejsze daje ostrzejsze, gęstsze komórki, większe szersze odstępy między nimi.
+
+Przykład: feedback 0,97, peaking 1,2, wzmocnienie Y 1,15, lift −0,03, szum 0,03, rozmycie 2,5–9 px.
+
 ### Szum analogowy
 
 W grupie Tor analogowy: **Szum** ma teraz zakres do 0,4 (wcześniej 0,05). Powyżej ok. 0,1 szybko przechodzi
