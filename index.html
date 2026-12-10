@@ -228,9 +228,11 @@
     <button id="mixReset" title="Wszystkie parametry miksera do wartości domyślnych (bez wejścia, filmu, maski i CRT)">⟲ Reset miksera</button>
     <button id="undoBtn" title="Cofnij zmianę suwaków lub figur (Ctrl+Z / Cmd+Z)" disabled>↶</button><button id="redoBtn" title="Ponów (Ctrl+Shift+Z / Ctrl+Y)" disabled>↷</button>
     <button id="freezeBtn">Freeze</button><button class="learn" data-act="freeze" title="MIDI learn">●</button>
-    <button id="rand">Losuj</button>
+    <button id="rand" title="Losowe ustawienia miksera: kolor, ostrość, przesunięcie, zoom i wipe (klawisz M)">Losuj mikser</button><button class="learn" data-act="mixRand" title="MIDI learn">●</button>
     <button id="genRand" title="Nowy losowy zestaw figur w generatorze (klawisz G)">Losuj figury</button><button class="learn" data-act="gen" title="MIDI learn">●</button>
     <button id="wipeRand" title="Losowy kształt, miękkość, odwrócenie i środek wipe (klawisz W)">Losuj wipe</button><button class="learn" data-act="wipe" title="MIDI learn">●</button>
+    <button id="glitchRand2" title="Losowe 2–4 glitche w umiarkowanych ilościach (klawisz X)">Losuj glitche</button><button class="learn" data-act="glRand" title="MIDI learn">●</button>
+    <button id="allRand" title="Mikser, wipe, figury i glitche naraz (klawisz L)">🎲 Losuj wszystko</button><button class="learn" data-act="allRand" title="MIDI learn">●</button>
     <button id="full">Pełny ekran</button>
     <button id="outBtn" title="Osobne okno z samym obrazem na drugi monitor / HDMI (klawisz O). Panel zostaje tutaj.">🖥 Wyjście na 2. monitor</button>
     <button id="ctlBtn" title="Mały podgląd i wszystkie parametry naraz, bez przewijania (do pracy z obrazem na drugim monitorze)">Control layout</button>
@@ -2011,14 +2013,14 @@ function runAct(a) {
   if (/^mod\d$/.test(a)) return modBank.hit(+a.slice(3));
   if (/^glsc\d$/.test(a)) return glitchBank.hit(+a.slice(4));
   ({ play: () => media.toggle(), clear: clearLoop, freeze: toggleFreeze, rec: toggleRec, arm: () => toggleArm(),
-     mplay: maskToggle, loopIn: () => setLoopPoint("a"), loopOut: () => setLoopPoint("b"), loopOn: loopToggle, out: () => outBtn.onclick(), crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, glRand: randomGlitch, glOff: () => glitchOff(), presNext: nextPreset, gen: () => { randomGen(); renderObjs(); setInp(0); } })[a]?.();
+     mplay: maskToggle, loopIn: () => setLoopPoint("a"), loopOut: () => setLoopPoint("b"), loopOn: loopToggle, out: () => outBtn.onclick(), crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, glRand: randomGlitch, mixRand: randomMix, allRand: randomAll, glOff: () => glitchOff(), presNext: nextPreset, gen: () => { randomGen(); renderObjs(); setInp(0); } })[a]?.();
 }
 refreshActMarks();
 
 // ---------------------------------------------------------------- mapy MIDI: nazwane, plik .json
 // W pliku kanał "ch" to 1–16 (brak = dowolny kanał), nuta jako liczba (36) albo nazwa ("C1", "F#2"; C1 = 36).
 const ACT_NAMES = { loopIn: "Pętla klipu: IN", loopOut: "Pętla klipu: OUT", loopOn: "Pętla klipu wł/wył", out: "Wyjście na 2. monitor", play: "Play/pauza klipu", clear: "Wyczyść pętlę", freeze: "Freeze", rec: "Nagrywanie", arm: "Zapisz do sceny",
-  mplay: "Maska play/pauza", crt: "CRT wł/wył", wipe: "Losuj wipe", glRand: "Losuj glitche", glOff: "Reset glitchy", presNext: "Następny zestaw figur", gen: "Losuj figury" };
+  mplay: "Maska play/pauza", crt: "CRT wł/wył", wipe: "Losuj wipe", glRand: "Losuj glitche", mixRand: "Losuj mikser", allRand: "Losuj wszystko", glOff: "Reset glitchy", presNext: "Następny zestaw figur", gen: "Losuj figury" };
 const ACT_SETS = { scene: "Scena klipu", fig: "Scena figur", mask: "Scena maski", pre: "Scena całości", master: "Master", mod: "Scena modulacji", glsc: "Scena glitchy" };
 function actLabel(a) { const m = a.match(/^(scene|fig|mask|pre|master|mod|glsc)([0-7])$/); return m ? `${ACT_SETS[m[1]]} ${+m[2] + 1}` : ACT_NAMES[a] || null; }
 const NOTE_N = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -2541,7 +2543,7 @@ function randomWipe() {
   msg("Wipe: " + SHAPES[V.wipeShape] + (V.wipeInv ? ", odwrócony" : "") + ".");
 }
 document.getElementById("wipeRand").onclick = randomWipe;
-document.getElementById("rand").onclick = () => {
+function randomMix() {
   for (const k of ["gain","sat","hue","sharp","cdel","dx","dy","zoom"]) {
     const s = inputs[k]; const mid = (s.imn + s.imx) / 2, span = (s.imx - s.imn) / 2;
     setPos(k, mid + span * (Math.random()*2 - 1) * .5);
@@ -2550,7 +2552,11 @@ document.getElementById("rand").onclick = () => {
   setParam("wipeSoft", Math.random() < .5 ? 0 : Math.random() * .12);
   setParam("wipeInv", Math.random() < .5 ? 0 : 1);
   setParam("joyX", (Math.random() * 2 - 1) * .4); setParam("joyY", (Math.random() * 2 - 1) * .4);
-};
+}
+function randomAll() { randomMix(); randomGen(); renderObjs(); randomGlitch(); msg("Wylosowano mikser, wipe, figury i glitche."); }
+document.getElementById("rand").onclick = randomMix;
+document.getElementById("allRand").onclick = randomAll;
+document.getElementById("glitchRand2").onclick = randomGlitch;
 const FILM_KEYS = ["pos", "speed", "mpos", "mspeed", "morph"];
 document.getElementById("save").onclick = () => { store.set("mxfbPreset", JSON.stringify(V)); msg("Suwaki zapisane w przeglądarce (do pliku: „Preset → plik”)."); };
 document.getElementById("load").onclick = () => {
@@ -3079,6 +3085,8 @@ addEventListener("keydown", e => {
   if (k === "n") toggleRec();
   if (k === "c") runAct("crt");
   if (k === "x") runAct("glRand");
+  if (k === "m") runAct("mixRand");
+  if (k === "l") runAct("allRand");
   if (k === "p") setPicking(!picking);
   if (k === "g") runAct("gen");
   if (k === "w") runAct("wipe");

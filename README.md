@@ -58,7 +58,15 @@ Suwak **Tryb**: mix, luma key, wipe, odwrócony luma key, chroma key.
   ukos, żaluzje, zegar i maska z pliku. Do tego miękkość krawędzi i odwrócenie. Joystick przesuwa
   środek kształtu.
   **Losuj wipe** (klawisz `W` albo pad MIDI) losuje kształt, miękkość, odwrócenie i środek, i przełącza
-  na tryb wipe. Główne „Losuj” też zawsze losuje wipe, ale trybu nie zmienia.
+  na tryb wipe. „Losuj mikser” też zawsze losuje wipe, ale trybu nie zmienia.
+
+### Przyciski losowania (strona główna)
+
+- **Losuj mikser** (klawisz `M`): kolor, ostrość, opóźnienie chromy, przesunięcie, zoom, joystick i wipe.
+- **Losuj figury** (`G`), **Losuj wipe** (`W`), **Losuj glitche** (`X`).
+- **🎲 Losuj wszystko** (`L`): mikser, wipe, figury i glitche naraz.
+
+Każdy przycisk ma kropkę MIDI learn (●), więc można go przypisać do padu. Losowanie to jeden krok cofania (Ctrl+Z).
 - **Maska z pliku** (obraz albo wideo, np. czarno-biały gradient): jasność maski mówi, w jakiej
   kolejności obraz przechodzi w pętlę. Ciemne miejsca przechodzą pierwsze, jasne ostatnie. Wideo maski
   gra w pętli.
