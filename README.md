@@ -217,8 +217,8 @@ Bufor cyfrowy i synchro.
 Grupa naśladuje zbendowane enhancery kompozytowe (Vivanco, Archer, Hama, Vidicraft Detailer).
 Zjawiska zależą od jasności obrazu i działają linia po linii, w pętli feedbacku się nawarstwiają.
 
-**Kierunek bendingu**: w prawo (jak prawdziwy raster), w lewo, w górę, w dół albo losowo (zmienia się
-z tempem zakłóceń). Obraca ciągnięcie i zrywanie linii, ringing, smugi i ghosting. Osobny **Kierunek zakłóceń**
+**Kierunek bendingu**: w prawo (jak prawdziwy raster), w lewo, w górę, w dół albo losowo. Przy „losowo”
+suwak **Kierunek losowy: tempo** ustawia, jak często kierunek się zmienia (0,1–20 razy na sekundę, domyślnie ok. 0,6). Obraca ciągnięcie i zrywanie linii, ringing, smugi i ghosting. Osobny **Kierunek zakłóceń** (z własnym tempem)
 w grupie bufora obraca pasy synchro, drżenie, rozciąganie, mieszanie adresów i pasy koloru.
 
 - **Jasność ciągnie linie** (−1…1): jasne fragmenty linii przesuwają jej dalszą część w poziomie,

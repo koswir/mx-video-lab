@@ -307,6 +307,7 @@ const P = [
   ["delay",  "Opóźnienie [klatki]", 1, 4,   1,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["strobe", "Strobe [co N klatek]",1, 25,  1,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["bDir",   "Kierunek bendingu",   0, 4,   0,   1,    "Circuit bending (enhancer)"],
+  ["bDirSpd","Kierunek losowy: tempo",0, 1, .35, .001, "Circuit bending (enhancer)"],
   ["bWarp",  "Jasność ciągnie linie",-1, 1,  0,   .001, "Circuit bending (enhancer)", 2],
   ["bTear",  "Jasność zrywa synchro", 0, 1,  0,   .001, "Circuit bending (enhancer)"],
   ["bRing",  "Ringing (zebra krawędzi)",0, 1, 0,   .001, "Circuit bending (enhancer)"],
@@ -333,6 +334,7 @@ const P = [
   ["inSkew", "Ukos H wejścia",     -1, 1,   0,   .001, "Wejście bez synchro", 2],
   ["sDirty", "Dirty mix (sumowanie)",0, 1,  0,   .001, "Wejście bez synchro"],
   ["gDir",   "Kierunek zakłóceń",   0, 4,   0,   1,    "Bufor cyfrowy i synchro"],
+  ["gDirSpd","Kierunek losowy: tempo",0, 1, .35, .001, "Bufor cyfrowy i synchro"],
   ["glAddr", "Bufor: mieszanie adresów",0,1, 0,  .001, "Bufor cyfrowy i synchro"],
   ["glFreeze","Bufor: zamrożone bloki",0, 1, 0,  .001, "Bufor cyfrowy i synchro"],
   ["glSync", "Utrata synchr. H",    0, 1,   0,   .001, "Bufor cyfrowy i synchro"],
@@ -380,7 +382,7 @@ const MASK_TYPES = ["Trinitron (aperture grille)", "Shadow mask (delta)", "Slot 
 const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mspeed: v => (2 ** v).toFixed(2) + "×", morph: v => v.toFixed(2) + " s", mode: v => MODES[v], wipeShape: v => SHAPES[v], inp: v => INPUTS[v],
   keyPan: v => v ? "mix" : "wzmoc.", crtMaskType: v => MASK_TYPES[v],
   injFreq: v => { const f = injHz(v); return f >= 1e6 ? (f / 1e6).toFixed(2) + " MHz" : f >= 1e3 ? (f / 1e3).toFixed(1) + " kHz" : f >= 10 ? f.toFixed(1) + " Hz" : f.toFixed(2) + " Hz"; },
-  bDir: v => DIRS[v], aNegaY: v => v ? "tak" : "nie (też kolor)", gDir: v => DIRS[v],
+  bDir: v => DIRS[v], bDirSpd: v => (.1 * 200 ** v).toFixed(2) + "/s", gDirSpd: v => (.1 * 200 ** v).toFixed(2) + "/s", aNegaY: v => v ? "tak" : "nie (też kolor)", gDir: v => DIRS[v],
   injShape: v => ["sinus", "kwadrat", "piła", "szum S&H"][v], injTo: v => ["jasność", "kolor", "synchro H"][v],
   sDbMode: v => ["wył.", "odwróć bit", "bit = 0", "bit = 1"][v], sDbBit: v => "D" + v + " (" + (1 << v) + ")" };
 let grp = "";
@@ -433,7 +435,7 @@ function randomGlitch() {
   if (picked.includes("sGhost")) setParam("sGhostD", rnd(6, 50));
   if (picked.includes("sDbMode")) setParam("sDbBit", 4 + Math.floor(Math.random() * 4));
   if (picked.includes("injAmt")) { setParam("injFreq", rnd(.2, .75)); setParam("injShape", Math.floor(Math.random() * 4)); setParam("injTo", Math.floor(Math.random() * 3)); }
-  setParam("bDir", Math.floor(Math.random() * 5)); setParam("gDir", Math.floor(Math.random() * 5)); setParam("glRate", rnd(.1, .6));
+  setParam("bDir", Math.floor(Math.random() * 5)); setParam("gDir", Math.floor(Math.random() * 5)); setParam("bDirSpd", rnd(.1, .7)); setParam("gDirSpd", rnd(.1, .7)); setParam("glRate", rnd(.1, .6));
   msg("Glitche: " + picked.map(k => P.find(p => p[0] === k)[1]).join(", ") + ".");
 }
 document.getElementById("glitchRand").onclick = randomGlitch;
@@ -543,7 +545,7 @@ uniform float fb, mode, keyLo, keyHi, wipe, joyX, joyY;
 uniform float gain, lift, sat, hue, sharp, cdel, noise;
 uniform float tiltX, tiltY, fov;
 uniform float glSync, glJit, glRoll, glSmear, glChroma, glDrop, glRate, glAddr, glFreeze;
-uniform float bDir, gDir, aNega, aNegaY;
+uniform float bDir, gDir, bDirSpd, gDirSpd, aNega, aNegaY;
 uniform float bWarp, bTear, bRing, bRingF, bStreak, bFold, bRainbow;
 uniform float sClip, sHpf, sXcol, sBurst, sHan, sEcho, sEchoN, sGhost, sGhostD, sDbMode, sDbBit;
 uniform float injAmt, injShape, injTo, injPh, injL, injX, inRoll, inSkew, sDirty;
@@ -582,7 +584,10 @@ vec2 gBand(float ln, float tk){            // (nr pasa, pozycja linii w pasie 0.
   return vec2(floor(l / bh), fract(l / bh));
 }
 // --- kierunek: zakłócenia liczone są w układzie "linii" obróconym do wybranego kierunku
-float dirOf(float d, float seed){ return d > 3.5 ? floor(gh1(gTick() * .913 + seed) * 4.) : d; }   // losowo: co tik inny
+float dirOf(float d, float seed){                                         // losowo: nowy kierunek co 1/tempo sekundy
+  float hz = seed < 1.5 ? gDirSpd : bDirSpd; hz = .1 * pow(200., hz);         // 0,1 … 20 zmian na sekundę
+  return d > 3.5 ? floor(gh1(floor(t * hz) * .913 + seed) * 4.) : d;
+}
 vec2 toL(vec2 q, float d){ if (d > 1.5) q = q.yx; if (mod(d, 2.) > .5) q.x = 1. - q.x; return q; }
 vec2 frL(vec2 q, float d){ if (mod(d, 2.) > .5) q.x = 1. - q.x; if (d > 1.5) q = q.yx; return q; }
 vec2 resL(float d){ return d > 1.5 ? res.yx : res; }
