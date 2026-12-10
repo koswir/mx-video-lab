@@ -123,6 +123,89 @@
   body.ctl #tabMacro > div:nth-of-type(2)::before { content:"MAKRO"; } body.ctl .mac .mtg { margin:1px 0; } body.ctl .mac .mtg input, body.ctl .mac .mtg select { font-size:10px; padding:0 2px; }
   body.ctl #tabGlitch > div:nth-of-type(2)::before { content:"GLITCH"; } body.ctl #tabCam > div:nth-of-type(2)::before { content:"KAMERA I MONITOR W PĘTLI"; }
   body.ctl .thumb { margin:2px 0; }
+  /* ================================================================ skórki (body[data-skin]) */
+  body[data-skin] { background:var(--bg); color:var(--fg); font-family:var(--font); }
+  body[data-skin] #ui { background:var(--panel); border-left-color:var(--line); }
+  body[data-skin] select, body[data-skin] button:not(.learn) { background:var(--btn); color:var(--fg); border-color:var(--btnb); border-radius:var(--rad); }
+  body[data-skin] button:not(.learn):hover { filter:brightness(1.15); }
+  body[data-skin] input[type=text], body[data-skin] input[type=number] { background:var(--field); color:var(--fg); border:1px solid var(--btnb); border-radius:var(--rad); }
+  body[data-skin] h1 { color:var(--fg); }
+  body[data-skin] .note, body[data-skin] label.ck, body[data-skin] .scene small, body[data-skin] .mac .mtg-h { color:var(--dim); }
+  body[data-skin] h2 { color:var(--hdfg); background:var(--hd); font-family:var(--hfont, inherit); }
+  body[data-skin] h2 .grpReset { color:var(--dim); background:transparent; border-color:transparent; }
+  body[data-skin] .row label { color:var(--lab, var(--fg)); }
+  body[data-skin] .row span, body[data-skin] .tg span { color:var(--val); font-family:var(--vfont); }
+  body[data-skin] .tabs button.on { background:var(--acc); color:var(--accfg); border-color:var(--acc); }
+  body[data-skin] .obj, body[data-skin] .li { background:var(--card); border-color:var(--line); border-radius:var(--rad); }
+  body[data-skin] .scene { background:var(--btn); }
+  body[data-skin] .scene.set { border-color:var(--acc); } body[data-skin] .scene.set small { color:var(--acc); }
+  body[data-skin] .scene.cur { background:var(--acc); color:var(--accfg); box-shadow:none; } body[data-skin] .scene.cur small { color:var(--accfg); }
+  body[data-skin] .scene.tgt { outline:2px dashed var(--tgt); }
+  body[data-skin] .scene.hit { background:var(--fg); color:var(--bg); }
+  body[data-skin] #freezeBtn.on, body[data-skin] #arm.on, body[data-skin] #ctlBtn.on, body[data-skin] #outBtn.on { background:var(--acc); color:var(--accfg); border-color:var(--acc); }
+  body[data-skin] #msg { color:var(--msg, #fc6); }
+  body[data-skin] .learn { color:var(--dim); } body[data-skin] .learn.mapped { color:var(--acc); }
+  body[data-skin].ctl #ui > div > div::before, body[data-skin].ctl #ui > div > h2::before { color:var(--acc) !important; }
+  body[data-skin] .row.modded label { color:var(--mod, #5af); }
+  /* suwaki: tor + wypełnienie do wartości (--p) + kapsel */
+  body[data-skin] input[type=range] { -webkit-appearance:none; appearance:none; background:transparent; height:16px; margin:0; }
+  body[data-skin] input[type=range]::-webkit-slider-runnable-track { height:var(--th); border-radius:var(--trad);
+    background:linear-gradient(90deg, var(--fill) 0 var(--p, 0%), var(--trk) var(--p, 0%)); box-shadow:var(--tsh, none); }
+  body[data-skin] input[type=range]::-moz-range-track { height:var(--th); border-radius:var(--trad); background:var(--trk); }
+  body[data-skin] input[type=range]::-moz-range-progress { height:var(--th); border-radius:var(--trad); background:var(--fill); }
+  body[data-skin] input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:var(--kw); height:var(--kh); margin-top:calc((var(--th) - var(--kh)) / 2);
+    background:var(--knob); border:0; border-radius:var(--krad); box-shadow:var(--ksh, none); }
+  body[data-skin] input[type=range]::-moz-range-thumb { width:var(--kw); height:var(--kh); background:var(--knob); border:0; border-radius:var(--krad); box-shadow:var(--ksh, none); }
+  body[data-skin].ctl input[type=range] { height:13px; }
+  body[data-skin].ctl .row span { padding:0 1px; font-size:10px; white-space:nowrap; overflow:hidden; }
+
+  /* A — rack studyjny */
+  body[data-skin=rack] { --bg:#0e0e10; --panel:#1b1c1f; --card:#202125; --line:#2c2d31; --fg:#d4d4d6; --dim:#7c7d83; --lab:#c4c4c8;
+    --btn:#2b2c31; --btnb:#3f4046; --field:#141416; --rad:3px; --acc:#ffb000; --accfg:#000; --tgt:#29a3ff; --val:#ffb000;
+    --vfont:"JetBrains Mono", ui-monospace, monospace; --font:system-ui, sans-serif;
+    --hd:linear-gradient(#2a2b30, #222327); --hdfg:#c9c9c9; --th:2px; --trad:0; --trk:#0d0d0f; --fill:#ffb000; --tsh:0 1px 0 #2e2f33;
+    --kw:8px; --kh:13px; --krad:1px; --knob:linear-gradient(#ececec, #8f8f8f); --ksh:0 1px 2px #000; }
+  body[data-skin=rack] h2 { margin-left:-12px; margin-right:-12px; padding:4px 12px; border-top:1px solid #34353a; border-bottom:1px solid #111; letter-spacing:.14em; }
+  body[data-skin=rack].ctl h2 { margin-left:0; margin-right:0; padding:2px 4px; }
+  body[data-skin=rack] .row span { text-shadow:0 0 6px #ffb00055; }
+
+  /* B — fosfor / OSD */
+  body[data-skin=fosfor] { --bg:#000; --panel:#040805; --card:#061108; --line:#123a1a; --fg:#5dff7a; --dim:#2f9a45; --lab:#3fcf5c;
+    --btn:#041006; --btnb:#2f9a45; --field:#020602; --rad:0; --acc:#5dff7a; --accfg:#021; --tgt:#b8ffc6; --val:#b8ffc6; --msg:#d9ff5d; --mod:#b8ffc6;
+    --vfont:ui-monospace, "IBM Plex Mono", monospace; --font:ui-monospace, "IBM Plex Mono", monospace; --hd:none; --hdfg:#9dffb0;
+    --th:9px; --trad:0; --trk:repeating-linear-gradient(90deg, #0d3a16 0 3px, #021 3px 5px); --fill:#5dff7a;
+    --kw:3px; --kh:11px; --krad:0; --knob:#d8ffe0; }
+  body[data-skin=fosfor] input[type=range]::-webkit-slider-runnable-track {
+    background:linear-gradient(90deg, #0000 0 var(--p, 0%), #021 var(--p, 0%)), repeating-linear-gradient(90deg, #5dff7a 0 3px, #021 3px 5px); }
+  body[data-skin=fosfor] #ui { background-image:repeating-linear-gradient(0deg, #0000 0 2px, #00ff4008 2px 3px); text-shadow:0 0 4px #39ff6a55; }
+  body[data-skin=fosfor] h2 { border-bottom:1px dashed #1f5a2a; } body[data-skin=fosfor] h2::before { content:"> "; }
+  body[data-skin=fosfor] .scene.cur, body[data-skin=fosfor] .tabs button.on { text-shadow:none; }
+
+  /* C — nowoczesny, każda zakładka ma swój kolor */
+  body[data-skin=nowy] { --bg:#0c0d10; --panel:#16171b; --card:#1d1f25; --line:#23252b; --fg:#e6e8ee; --dim:#8a8f9c; --lab:#cfd3dc;
+    --btn:#262930; --btnb:#2f333b; --field:#121318; --rad:7px; --acc:#5aa9ff; --accfg:#000; --tgt:#fff; --val:#cfd3dc;
+    --vfont:ui-monospace, monospace; --font:"Inter", system-ui, sans-serif; --hd:none; --hdfg:#fff;
+    --th:4px; --trad:2px; --trk:#2c2f37; --fill:var(--acc); --kw:12px; --kh:12px; --krad:50%; --knob:#fff;
+    --ksh:0 0 0 3px color-mix(in srgb, var(--acc) 35%, transparent); }
+  body[data-skin=nowy] #tabMain { --acc:#5aa9ff; } body[data-skin=nowy] #tabGlitch { --acc:#ff4fa3; } body[data-skin=nowy] #tabCam { --acc:#2ed3b7; }
+  body[data-skin=nowy] #tabClips { --acc:#ff8a4c; } body[data-skin=nowy] #tabShapes { --acc:#ffd84c; } body[data-skin=nowy] #tabMod { --acc:#a68bff; }
+  body[data-skin=nowy] #tabMacro { --acc:#ffc23d; } body[data-skin=nowy] #tabCrt { --acc:#7bd88f; }
+  body[data-skin=nowy] h2 { text-transform:none; letter-spacing:0; font-size:12px; font-weight:600; border-left:3px solid var(--acc); padding-left:7px; }
+  body[data-skin=nowy] .row span { background:#22252c; border-radius:4px; padding:0 3px; }
+  body[data-skin=nowy] button:not(.learn) { border-radius:12px; }
+  body[data-skin=nowy] #ui > div { --fill:var(--acc); --ksh:0 0 0 3px color-mix(in srgb, var(--acc) 35%, transparent); }
+
+  /* D — Panasonic beż */
+  body[data-skin=panasonic] { color-scheme:light; --bg:#000; --panel:#cfcabd; --card:#dcd7cb; --line:#a9a394; --fg:#2b2a27; --dim:#6f6b61; --lab:#3a3934;
+    --btn:#e9e5da; --btnb:#8d887b; --field:#f3f0e8; --rad:3px; --acc:#e8b21e; --accfg:#111; --tgt:#2f6fc0; --val:#ff4a33; --msg:#9a2a14; --mod:#1d5fb8;
+    --vfont:"DSEG7 Classic", ui-monospace, monospace; --font:"Helvetica Neue", Arial, sans-serif; --hd:#4a4a4f; --hdfg:#f4f1ea;
+    --th:4px; --trad:2px; --trk:#2b2b2e; --fill:#2b2b2e; --tsh:inset 0 1px 2px #000;
+    --kw:9px; --kh:15px; --krad:2px; --knob:linear-gradient(90deg, #222, #555 45%, #ddd 50%, #555 55%, #222); }
+  body[data-skin=panasonic] h2 { margin-left:-12px; margin-right:-12px; padding:3px 12px; letter-spacing:.12em; }
+  body[data-skin=panasonic].ctl h2 { margin-left:0; margin-right:0; padding:2px 4px; }
+  body[data-skin=panasonic] .row span { background:#1b0b08; border-radius:2px; padding:0 3px; }
+  body[data-skin=panasonic] button:not(.learn):not(.grpReset), body[data-skin=panasonic] .scene { box-shadow:0 2px 0 #8d887b; }
+  body[data-skin=panasonic] #rec.on { background:#d8402f; color:#fff; }
 </style>
 </head>
 <body>
@@ -149,6 +232,7 @@
     <button id="full">Pełny ekran</button>
     <button id="outBtn" title="Osobne okno z samym obrazem na drugi monitor / HDMI (klawisz O). Panel zostaje tutaj.">🖥 Wyjście na 2. monitor</button>
     <button id="ctlBtn" title="Mały podgląd i wszystkie parametry naraz, bez przewijania (do pracy z obrazem na drugim monitorze)">Control layout</button>
+    <select id="skinSel" title="Skórka panelu"><option value="">Skórka: klasyczna</option><option value="rack">Skórka: rack studyjny</option><option value="fosfor">Skórka: fosfor / OSD</option><option value="nowy">Skórka: nowoczesna</option><option value="panasonic">Skórka: Panasonic beż</option></select>
   </div>
   <h2>Master</h2>
   <div class="scenes" id="masters"></div>
@@ -465,7 +549,7 @@ for (const [k, lab, mn, mx, d, st, g, curve] of P) {
   const row = document.createElement("div"); row.className = "row";
   row.innerHTML = `<label>${lab}</label><input type=range min=${imn} max=${imx} step=${ist} value=${toPos(d)} title="Dwuklik: wartość domyślna"><span></span><button class=learn title="MIDI learn">●</button>`;
   const inp = row.querySelector("input"), out = row.querySelector("span");
-  const upd = () => { V[k] = toVal(+inp.value); out.textContent = FMT[k] ? FMT[k](V[k]) : V[k].toFixed(dec); };
+  const upd = () => { V[k] = toVal(+inp.value); inp.style.setProperty("--p", ((+inp.value - imn) / (imx - imn) * 100).toFixed(2) + "%"); out.textContent = FMT[k] ? FMT[k](V[k]) : V[k].toFixed(dec); };
   inp.oninput = () => { upd(); HOOK[k]?.(); delete morphK[k]; }; upd();
   inp.ondblclick = () => { inp.value = toPos(d); upd(); HOOK[k]?.(); };
   row.querySelector(".learn").onclick = e => startLearn(k, e.target);
@@ -2857,6 +2941,21 @@ function renderMacros() {
   });
 }
 renderMacros();
+
+// ---------------------------------------------------------------- skórki
+// Wypełnienie suwaków (--p) dla suwaków spoza tabeli P (modulacja, figury): po każdej zmianie i okresowo dla nowo narysowanych.
+const rangeP = r => r.style.setProperty("--p", ((+r.value - +r.min) / ((+r.max - +r.min) || 1) * 100).toFixed(2) + "%");
+document.addEventListener("input", e => { if (e.target.type === "range") rangeP(e.target); }, true);
+setInterval(() => { if (document.body.dataset.skin) document.querySelectorAll("#ui input[type=range]:not([style*='--p'])").forEach(rangeP); }, 700);
+const skinSel = document.getElementById("skinSel");
+function setSkin(v) {
+  if (v) document.body.dataset.skin = v; else delete document.body.dataset.skin;
+  skinSel.value = v; store.set("mxfbSkin", v);
+  document.querySelectorAll("#ui input[type=range]").forEach(rangeP);
+  if (typeof ctlPaginate === "function") setTimeout(ctlPaginate, 50);
+}
+skinSel.onchange = () => setSkin(skinSel.value);
+setSkin(["rack", "fosfor", "nowy", "panasonic"].includes(store.get("mxfbSkin")) ? store.get("mxfbSkin") : "");
 
 // ---------------------------------------------------------------- precyzyjne suwaki
 // Ctrl (albo Alt) + przeciąganie: 10× dokładniej, Shift: 50× dokładniej (ruch względny, suwak nie skacze pod kursor).

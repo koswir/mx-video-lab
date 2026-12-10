@@ -329,6 +329,17 @@ i **Dirty mix**: pętla i wejście są zsumowane zamiast miksowane, a ich podno�
 
 Wszystko da się modulować LFO albo audio. Przy wysokim feedbacku zacznij od małych wartości.
 
+### Skórki
+
+Lista **Skórka** pod przyciskiem Control layout zmienia wygląd panelu (w zwykłym widoku i w Control layout).
+Wybór zapamiętuje przeglądarka.
+
+- **klasyczna**: dotychczasowy wygląd.
+- **rack studyjny**: grafit, bursztynowe wartości jak wyświetlacze LED, suwaki jak fadery.
+- **fosfor / OSD**: zielony monitor, czcionka o stałej szerokości, paski z bloków jak menu ekranowe miksera z lat 80.
+- **nowoczesna**: ciemne karty, każda zakładka ma swój kolor (mikser niebieski, glitch różowy, kamera turkusowa, mod fioletowy, makro żółty).
+- **Panasonic beż**: beżowy panel jak obudowa WJ-MX10, czerwone wartości 7-segmentowe, przyciski jak klawisze.
+
 ### Cofanie (Ctrl+Z)
 
 **Ctrl+Z** (na Macu Cmd+Z) cofa zmiany suwaków i figur, **Ctrl+Shift+Z** albo **Ctrl+Y** ponawia. To samo robią
