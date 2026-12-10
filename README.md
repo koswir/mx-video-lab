@@ -114,7 +114,7 @@ co w prawdziwym mikserze zmienia obraz w każdym obiegu.
 | Grupa | Parametry |
 |---|---|
 | Mikser | feedback (dźwignia), tryb mix / luma key / wipe koło, key level LOWER/UPPER, joystick X/Y |
-| Tor analogowy | wzmocnienie Y, lift, nasycenie, obrót fazy koloru na klatkę, peaking, opóźnienie chromy, szum |
+| Tor analogowy | wzmocnienie Y, lift, nasycenie, obrót fazy koloru na klatkę, peaking (domyślnie 0, czyli bez wyostrzania), opóźnienie chromy, szum |
 | Geometria | przesunięcie H/V (timing synchronizacji), skala, obrót, pochylenie i skręt kamery z ogniskową (perspektywa) |
 | Cyfrowy VIDEO 1 (MX10) | Y 512 i chroma 128 próbek na linię (według instrukcji serwisowej), kwantyzacja 8 bit, paint 1–8 bit, mosaic, nega, opóźnienie 1–4 klatek, strobe |
 
