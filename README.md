@@ -208,13 +208,17 @@ Bufor cyfrowy i synchro.
 Grupa naśladuje zbendowane enhancery kompozytowe (Vivanco, Archer, Hama, Vidicraft Detailer).
 Zjawiska zależą od jasności obrazu i działają linia po linii, w pętli feedbacku się nawarstwiają.
 
+**Kierunek bendingu**: w prawo (jak prawdziwy raster), w lewo, w górę, w dół albo losowo (zmienia się
+z tempem zakłóceń). Obraca ciągnięcie i zrywanie linii, ringing, smugi i ghosting. Osobny **Kierunek zakłóceń**
+w grupie bufora obraca pasy synchro, drżenie, rozciąganie, mieszanie adresów i pasy koloru.
+
 - **Jasność ciągnie linie** (−1…1): jasne fragmenty linii przesuwają jej dalszą część w poziomie,
   więc obraz faluje za jasnymi obiektami. Ujemna wartość ciągnie w drugą stronę.
 - **Jasność zrywa synchro**: gdy linia przekroczy próg jasności, reszta linii traci synchronizację,
   zawija się i drga (jak enhancer, który „wchodzi” w sygnał synchro).
 - **Ringing (zebra krawędzi)** i **Ringing: okres [px]**: krawędzie powtarzają się w gasnącą zebrę
   z czerwono-niebieskim obrzeżem. Drobne zmiany są pomijane (jak „core” w Vidicrafcie), żeby czerń nie dzwoniła.
-- **Smugi w prawo**: jasne obiekty ciągną za sobą smugę w kierunku rysowania linii.
+- **Smugi (w kierunku)**: jasne obiekty ciągną za sobą smugę w kierunku linii.
 - **Zawijanie jasności**: jasność przechodzi w pasy konturowe (wavefolding). Czerń zostaje czarna.
 - **Jasność → tęcza**: jasność steruje fazą koloru, więc wypełnienia i przejścia dostają tęczowe pasy.
 
@@ -263,6 +267,20 @@ i **Dirty mix**: pętla i wejście są zsumowane zamiast miksowane, a ich podno�
 - **Tempo zakłóceń**: jak często zmienia się układ pasów i bloków (2–30 razy na sekundę).
 
 Wszystko da się modulować LFO albo audio. Przy wysokim feedbacku zacznij od małych wartości.
+
+### Losowanie glitchy
+
+**🎲 Losuj glitche** (zakładka Glitch, klawisz `X`, z kropką MIDI learn) zeruje glitche i włącza 2–4 losowe
+efekty w umiarkowanych ilościach, z losowymi kierunkami i tempem. W komunikacie widać, co zostało wylosowane.
+„⟲ Reset glitchy” też ma kropkę MIDI learn.
+
+### Precyzyjne suwaki
+
+- **Ctrl** (albo Alt / Cmd) + przeciąganie: suwak rusza się 10× wolniej, **Shift** + przeciąganie: 50× wolniej.
+  Przeciąganie jest wtedy względne, suwak nie skacze pod kursor.
+- **Kółko myszy** nad suwakiem: w Control layout zawsze, w zwykłym widoku z Ctrl/Alt/Shift (bez nich kółko przewija panel).
+  Krok to 1/200 zakresu, z Ctrl 10× mniejszy, z Shift 50× mniejszy.
+- Działa na wszystkich suwakach: miksera, glitchy, CRT, figur i modulacji.
 
 ### Resetowanie
 

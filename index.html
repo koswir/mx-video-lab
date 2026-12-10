@@ -217,7 +217,8 @@
   </div>
   <div id="tabGlitch" hidden>
     <div class="note" style="margin-top:0">Zjawiska zbendowanych urządzeń wideo, w pętli się nawarstwiają. Zacznij od małych wartości. Dwuklik na suwaku = domyślna.</div>
-    <div><button id="glitchReset" title="Wszystkie glitche do wartości domyślnych">⟲ Reset glitchy</button></div>
+    <div><button id="glitchRand" title="Losowe 2–4 glitche w umiarkowanych ilościach, z losowym kierunkiem (klawisz X)">🎲 Losuj glitche</button><button class="learn" data-act="glRand" title="MIDI learn">●</button>
+      <button id="glitchReset" title="Wszystkie glitche do wartości domyślnych">⟲ Reset glitchy</button><button class="learn" data-act="glOff" title="MIDI learn">●</button></div>
     <div id="glitchSliders"></div>
   </div>
   <div id="tabMod" hidden>
@@ -303,11 +304,12 @@ const P = [
   ["nega",   "Nega",                0, 1,   0,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["delay",  "Opóźnienie [klatki]", 1, 4,   1,   1,    "Cyfrowy VIDEO1 (MX10)"],
   ["strobe", "Strobe [co N klatek]",1, 25,  1,   1,    "Cyfrowy VIDEO1 (MX10)"],
+  ["bDir",   "Kierunek bendingu",   0, 4,   0,   1,    "Circuit bending (enhancer)"],
   ["bWarp",  "Jasność ciągnie linie",-1, 1,  0,   .001, "Circuit bending (enhancer)", 2],
   ["bTear",  "Jasność zrywa synchro", 0, 1,  0,   .001, "Circuit bending (enhancer)"],
   ["bRing",  "Ringing (zebra krawędzi)",0, 1, 0,   .001, "Circuit bending (enhancer)"],
   ["bRingF", "Ringing: okres [px]", 2, 24,  6,   .01,  "Circuit bending (enhancer)"],
-  ["bStreak","Smugi w prawo",       0, 1,   0,   .001, "Circuit bending (enhancer)"],
+  ["bStreak","Smugi (w kierunku)",  0, 1,   0,   .001, "Circuit bending (enhancer)"],
   ["bFold",  "Zawijanie jasności",  0, 1,   0,   .001, "Circuit bending (enhancer)"],
   ["bRainbow","Jasność → tęcza",    0, 1,   0,   .001, "Circuit bending (enhancer)"],
   ["sClip",  "Clipping (przester)", 0, 1,   0,   .001, "Sygnał CVBS (bending)"],
@@ -328,6 +330,7 @@ const P = [
   ["inRoll", "Przewijanie V wejścia",-1, 1, 0,   .001, "Wejście bez synchro", 2],
   ["inSkew", "Ukos H wejścia",     -1, 1,   0,   .001, "Wejście bez synchro", 2],
   ["sDirty", "Dirty mix (sumowanie)",0, 1,  0,   .001, "Wejście bez synchro"],
+  ["gDir",   "Kierunek zakłóceń",   0, 4,   0,   1,    "Bufor cyfrowy i synchro"],
   ["glAddr", "Bufor: mieszanie adresów",0,1, 0,  .001, "Bufor cyfrowy i synchro"],
   ["glFreeze","Bufor: zamrożone bloki",0, 1, 0,  .001, "Bufor cyfrowy i synchro"],
   ["glSync", "Utrata synchr. H",    0, 1,   0,   .001, "Bufor cyfrowy i synchro"],
@@ -369,11 +372,13 @@ let morph = null;                            // trwające przejście między sce
 const MODES = ["mix", "luma key", "wipe", "key odwr.", "chroma"];
 const SHAPES = ["koło", "kwadrat", "romb", "gwiazda", "krzyż", "poziomy", "pionowy", "ukos", "żaluzje", "zegar", "maska", "figury"];
 const INPUTS = ["figury", "klip", "grabber", "czarne"], INPUT_V = ["gen", "clip", "cam", "black"];
+const DIRS = ["→ w prawo", "← w lewo", "↑ w górę", "↓ w dół", "losowo"];
 const injHz = p => .1 * 10 ** (p * 7.7);      // 0.1 Hz … 5 MHz, skala logarytmiczna
 const MASK_TYPES = ["Trinitron (aperture grille)", "Shadow mask (delta)", "Slot mask (TV)", "PVM/BVM (gęsta)"];
 const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mspeed: v => (2 ** v).toFixed(2) + "×", morph: v => v.toFixed(2) + " s", mode: v => MODES[v], wipeShape: v => SHAPES[v], inp: v => INPUTS[v],
   keyPan: v => v ? "mix" : "wzmoc.", crtMaskType: v => MASK_TYPES[v],
   injFreq: v => { const f = injHz(v); return f >= 1e6 ? (f / 1e6).toFixed(2) + " MHz" : f >= 1e3 ? (f / 1e3).toFixed(1) + " kHz" : f >= 10 ? f.toFixed(1) + " Hz" : f.toFixed(2) + " Hz"; },
+  bDir: v => DIRS[v], gDir: v => DIRS[v],
   injShape: v => ["sinus", "kwadrat", "piła", "szum S&H"][v], injTo: v => ["jasność", "kolor", "synchro H"][v],
   sDbMode: v => ["wył.", "odwróć bit", "bit = 0", "bit = 1"][v], sDbBit: v => "D" + v + " (" + (1 << v) + ")" };
 let grp = "";
@@ -404,7 +409,32 @@ function resetKeys(keys, what) {
 }
 const GLITCH_GROUPS = ["Circuit bending (enhancer)", "Sygnał CVBS (bending)", "Oscylator (wstrzyknięcie)", "Wejście bez synchro", "Bufor cyfrowy i synchro"];
 const MIX_GROUPS = ["Mikser", "Korekcja wejścia", "Tor analogowy", "Geometria (timing)", "Cyfrowy VIDEO1 (MX10)", ...GLITCH_GROUPS];
-document.getElementById("glitchReset").onclick = () => resetKeys(P.filter(p => GLITCH_GROUPS.includes(p[6])).map(p => p[0]), "wszystkie glitche");
+const glitchOff = () => resetKeys(P.filter(p => GLITCH_GROUPS.includes(p[6])).map(p => p[0]), "wszystkie glitche");
+document.getElementById("glitchReset").onclick = glitchOff;
+// losowanie: kilka efektów naraz, w ilościach, które jeszcze nie zalewają pętli
+const GL_POOL = { bWarp: [.2, .7, 1], bTear: [.2, .6], bRing: [.2, .5], bStreak: [.15, .45], bFold: [.2, .7], bRainbow: [.2, .7],
+  sClip: [.05, .25], sHpf: [.2, .6], sXcol: [.3, .9], sBurst: [.2, .7], sHan: [.2, .7], sEcho: [.2, .5, 1], sGhost: [.2, .6, 1], sDbMode: [1, 3],
+  injAmt: [.15, .5], inRoll: [.1, .4, 1], inSkew: [.05, .3, 1], sDirty: [.2, .6],
+  glAddr: [.2, .6], glFreeze: [.15, .5], glSync: [.15, .5], glJit: [.2, .6], glRoll: [.1, .4], glSmear: [.15, .5], glChroma: [.15, .5], glDrop: [.2, .6] };
+function randomGlitch() {
+  const keys = P.filter(p => GLITCH_GROUPS.includes(p[6])).map(p => p[0]);
+  for (const k of keys) { if (morph) delete morph.to[k]; setParam(k, P_DEF[k]); }
+  const rnd = (a, b) => a + Math.random() * (b - a), pool = Object.keys(GL_POOL).sort(() => Math.random() - .5);
+  const n = 2 + Math.floor(Math.random() * 3), picked = pool.slice(0, n);
+  for (const k of picked) {
+    const [a, b, signed] = GL_POOL[k]; let v = k === "sDbMode" ? 1 + Math.floor(Math.random() * 3) : rnd(a, b);
+    if (signed && Math.random() < .5) v = -v;
+    setParam(k, v);
+  }
+  if (picked.includes("bRing")) setParam("bRingF", rnd(3, 12));
+  if (picked.includes("sEcho")) setParam("sEchoN", Math.round(rnd(-30, 30)) || 6);
+  if (picked.includes("sGhost")) setParam("sGhostD", rnd(6, 50));
+  if (picked.includes("sDbMode")) setParam("sDbBit", 4 + Math.floor(Math.random() * 4));
+  if (picked.includes("injAmt")) { setParam("injFreq", rnd(.2, .75)); setParam("injShape", Math.floor(Math.random() * 4)); setParam("injTo", Math.floor(Math.random() * 3)); }
+  setParam("bDir", Math.floor(Math.random() * 5)); setParam("gDir", Math.floor(Math.random() * 5)); setParam("glRate", rnd(.1, .6));
+  msg("Glitche: " + picked.map(k => P.find(p => p[0] === k)[1]).join(", ") + ".");
+}
+document.getElementById("glitchRand").onclick = randomGlitch;
 document.querySelectorAll(".grpReset").forEach(b => b.onclick = () => resetKeys(P.filter(p => p[6] === b.dataset.g).map(p => p[0]), b.dataset.g));
 document.getElementById("mixReset").onclick = () => resetKeys(P.filter(p => MIX_GROUPS.includes(p[6])).map(p => p[0]), "wszystkie parametry miksera");
 document.getElementById("crtReset").onclick = () => resetKeys(P.filter(p => BOXES[p[6]] === "crtSliders").map(p => p[0]), "CRT i monitor");
@@ -511,6 +541,7 @@ uniform float fb, mode, keyLo, keyHi, wipe, joyX, joyY;
 uniform float gain, lift, sat, hue, sharp, cdel, noise;
 uniform float tiltX, tiltY, fov;
 uniform float glSync, glJit, glRoll, glSmear, glChroma, glDrop, glRate, glAddr, glFreeze;
+uniform float bDir, gDir;
 uniform float bWarp, bTear, bRing, bRingF, bStreak, bFold, bRainbow;
 uniform float sClip, sHpf, sXcol, sBurst, sHan, sEcho, sEchoN, sGhost, sGhostD, sDbMode, sDbBit;
 uniform float injAmt, injShape, injTo, injPh, injL, injX, inRoll, inSkew, sDirty;
@@ -548,27 +579,33 @@ vec2 gBand(float ln, float tk){            // (nr pasa, pozycja linii w pasie 0.
   float bh = 3. + floor(gh1(tk * 1.7) * 70.), l = ln + floor(gh1(tk * 3.1) * 100.);
   return vec2(floor(l / bh), fract(l / bh));
 }
-vec2 glitchQ(vec2 q){
-  float tk = gTick();
+// --- kierunek: zakłócenia liczone są w układzie "linii" obróconym do wybranego kierunku
+float dirOf(float d, float seed){ return d > 3.5 ? floor(gh1(gTick() * .913 + seed) * 4.) : d; }   // losowo: co tik inny
+vec2 toL(vec2 q, float d){ if (d > 1.5) q = q.yx; if (mod(d, 2.) > .5) q.x = 1. - q.x; return q; }
+vec2 frL(vec2 q, float d){ if (mod(d, 2.) > .5) q.x = 1. - q.x; if (d > 1.5) q = q.yx; return q; }
+vec2 resL(float d){ return d > 1.5 ? res.yx : res; }
+vec2 stepL(float d){ return d < .5 ? vec2(1. / res.x, 0.) : d < 1.5 ? vec2(-1. / res.x, 0.) : d < 2.5 ? vec2(0., 1. / res.y) : vec2(0., -1. / res.y); }
+vec2 glitchQ(vec2 q0){
+  float tk = gTick(), d = dirOf(gDir, 1.); vec2 R = resL(d), q = toL(q0, d);
   if (glRoll > 0. && gh1(tk * 5.3) < glRoll * .35) q.y = fract(q.y + (gh1(tk * 9.1) - .5) * glRoll * .7);   // skok ramki
-  float ln = floor(q.y * res.y); vec2 b = gBand(ln, tk);
-  if (glSync > 0. && gh2(vec2(b.x, tk)) < glSync * .45) {                 // pas bez synchronizacji poziomej
+  float ln = floor(q.y * R.y); vec2 b = gBand(ln, tk);
+  if (glSync > 0. && gh2(vec2(b.x, tk)) < glSync * .45) {                 // pas bez synchronizacji
     q.x += (gh2(vec2(b.x, tk + .5)) - .5) * glSync * .8 + b.y * (gh2(vec2(b.x, tk + 1.5)) - .5) * glSync * .4;
     q.x = fract(q.x);                                                     // obraz "zawija się" w linii
   }
   q.x += (gh2(vec2(ln, floor(t * 50.))) - .5) * glJit * glJit * .05;     // drżenie każdej linii
   if (glSmear > 0. && gh2(vec2(b.x, tk + 2.)) < glSmear * .5) {           // sample & hold
     if (gh2(vec2(b.x, tk + 4.)) < .5) { float n = mix(160., 6., gh2(vec2(b.x, tk + 3.))); q.x = (floor(q.x * n) + .5) / n; }
-    else q.x = min(q.x, gh2(vec2(b.x, tk + 5.)));                          // jedna kolumna przeciągnięta w prawo
+    else q.x = min(q.x, gh2(vec2(b.x, tk + 5.)));                          // jedna kolumna przeciągnięta w kierunku linii
   }
   if (glAddr > 0. && gh2(vec2(b.x, tk + 9.)) < glAddr * .8) {             // pomieszane linie adresowe bufora
-    ivec2 a = ivec2(q * res);
+    ivec2 a = ivec2(q * R);
     int bx = 2 + int(gh1(tk * 2.9 + b.x) * 6.), by = 1 + int(gh1(tk * 4.7 + b.x) * 5.);
     a.x ^= (1 << bx); if (gh1(tk + b.x * .3) < glAddr) a.y ^= (1 << by);
     if (gh1(tk * 7.7 + b.x) < glAddr * .5) a.x = (a.x & ~((1 << bx) - 1)) | ((a.x << 1) & ((1 << bx) - 1));   // bity przesunięte o 1
-    q = (vec2(a) + .5) / res;
+    q = (vec2(a) + .5) / R;
   }
-  return q;
+  return frL(q, d);
 }
 // --- wstrzyknięty oscylator: faza liczona od czasu piksela w rastrze PAL (64 µs na linię, 52 µs aktywnej części)
 float injW(vec2 p){
@@ -577,35 +614,36 @@ float injW(vec2 p){
 }
 // --- zbendowany enhancer: zjawiska zależne od obrazu, linia po linii
 float lumAt(vec2 q){ return dot(texture(uLoop, q).rgb, vec3(.299, .587, .114)); }
-vec2 bendQ(vec2 q){
+vec2 bendQ(vec2 q0){
+  float d = dirOf(bDir, 2.); vec2 q = toL(q0, d);
   float thr = 1. - bTear * .8, acc = 0., over = 0.;
-  for (int i = 0; i < 10; i++) {                                          // jasność od lewej krawędzi do tego punktu
-    float l = lumAt(vec2(q.x * (float(i) + .5) / 10., q.y));
+  for (int i = 0; i < 10; i++) {                                          // jasność od początku linii do tego punktu
+    float l = lumAt(frL(vec2(q.x * (float(i) + .5) / 10., q.y), d));
     acc += l; over += max(l - thr, 0.);
   }
   acc /= 10.; over /= 10.;
   q.x -= bWarp * acc * q.x * .35;                                         // jasne linie "ciągną" resztę linii
   if (bTear > 0. && over > 0.) {                                          // przekroczony poziom: linia traci synchronizację
-    float ln = floor(q.y * res.y);
+    float ln = floor(q.y * resL(d).y);
     q.x = fract(q.x + over * q.x * 6. + (gh2(vec2(ln, floor(t * 25.))) - .5) * over * .6);
   }
-  return q;
+  return frL(q, d);
 }
 float bendY(float Y, vec2 q, inout vec2 C){
-  float px = 1. / res.x;
+  vec2 st = stepL(dirOf(bDir, 2.));                                       // jeden piksel w kierunku linii
   if (bRing > 0.) {                                                       // ringing: krawędź powtarza się jak zebra
-    float d = bRingF * px, r = 0., prev = lumAt(q - vec2(d, 0.));
+    vec2 d = bRingF * st; float r = 0., prev = lumAt(q - d);
     for (int i = 1; i <= 8; i++) {
-      float nx = lumAt(q - vec2(float(i + 1) * d, 0.));
+      float nx = lumAt(q - float(i + 1) * d);
       float e = prev - nx; e = sign(e) * max(abs(e) - .08, 0.);               // "core": drobne zmiany nie dzwonią
       r += e * pow(.8, float(i)) * (mod(float(i), 2.) < .5 ? 1. : -1.);
       prev = nx;
     }
     Y += r * bRing * 1.6; C += r * bRing * vec2(.3, -.4);
   }
-  if (bStreak > 0.) {                                                     // jasne smugi ciągnące się w prawo
-    float sd = (1. + bStreak * 12.) * px, dec = .45 + bStreak * .4, m = Y;
-    for (int i = 1; i <= 8; i++) m = max(m, lumAt(q - vec2(float(i) * sd, 0.)) * .9 * pow(dec, float(i)));
+  if (bStreak > 0.) {                                                     // jasne smugi ciągnące się w kierunku linii
+    vec2 sd = (1. + bStreak * 12.) * st; float dec = .45 + bStreak * .4, m = Y;
+    for (int i = 1; i <= 8; i++) m = max(m, lumAt(q - float(i) * sd) * .9 * pow(dec, float(i)));
     Y = m;
   }
   if (bFold > 0.) {                                                       // zawijanie: jasność przechodzi w pasy konturowe
@@ -619,7 +657,7 @@ float bendY(float Y, vec2 q, inout vec2 C){
   return Y;
 }
 vec3 glitchC(vec3 c, vec2 q){
-  float tk = gTick(), ln = floor(q.y * res.y); vec2 b = gBand(ln, tk);
+  float gd = dirOf(gDir, 1.), tk = gTick(), ln = floor(toL(q, gd).y * resL(gd).y); vec2 b = gBand(ln, tk);
   if (glChroma > 0. && gh2(vec2(b.x, tk + 6.)) < glChroma * .5) {          // pasy losowego koloru
     vec3 y = toYUV * c; float a = gh2(vec2(ln * .37 + b.x, tk + 7.)) * 6.2832;
     y.yz = mix(y.yz, vec2(cos(a), sin(a)) * (.25 + .5 * glChroma) * (.3 + y.x), glChroma);
@@ -695,7 +733,7 @@ void main(){
   float ln = floor(q.y * res.y);
   if (sHpf > 0.) { float m = 0.; for (int i = 1; i <= 4; i++) m += lumAt(q + vec2(float(i) * 14. * px, 0.)) + lumAt(q - vec2(float(i) * 14. * px, 0.));
     Y -= sHpf * m / 8. * .9; }                                                // znikają duże plamy, zostają zmiany jasności
-  if (sGhost != 0.) Y += sGhost * .7 * lumAt(q - vec2(sGhostD * px, 0.));      // odbicie od niedopasowanej impedancji
+  if (sGhost != 0.) Y += sGhost * .7 * lumAt(q - sGhostD * stepL(dirOf(bDir, 2.)));   // odbicie od niedopasowanej impedancji
   if (sEcho != 0.) Y += sEcho * .7 * lumAt(q + vec2(0., floor(sEchoN) / res.y)); // sprzężenie przez linię opóźniającą
   if (sXcol > 0.) {                                                             // cross-color: detale jasności dekodowane jako kolor
     float hf = y0 - .5 * (yl + yr), ph = q.x * res.x * 2.06 + ln * 1.5708 + t * 3.1;
@@ -1681,14 +1719,14 @@ function runAct(a) {
   if (/^master\d$/.test(a)) return masterHit(+a.slice(6));
   if (/^mod\d$/.test(a)) return modBank.hit(+a.slice(3));
   ({ play: () => media.toggle(), clear: clearLoop, freeze: toggleFreeze, rec: toggleRec, arm: () => toggleArm(),
-     mplay: maskToggle, loopIn: () => setLoopPoint("a"), loopOut: () => setLoopPoint("b"), loopOn: loopToggle, out: () => outBtn.onclick(), crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, presNext: nextPreset, gen: () => { randomGen(); renderObjs(); setInp(0); } })[a]?.();
+     mplay: maskToggle, loopIn: () => setLoopPoint("a"), loopOut: () => setLoopPoint("b"), loopOn: loopToggle, out: () => outBtn.onclick(), crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, glRand: randomGlitch, glOff: () => glitchOff(), presNext: nextPreset, gen: () => { randomGen(); renderObjs(); setInp(0); } })[a]?.();
 }
 refreshActMarks();
 
 // ---------------------------------------------------------------- mapy MIDI: nazwane, plik .json
 // W pliku kanał "ch" to 1–16 (brak = dowolny kanał), nuta jako liczba (36) albo nazwa ("C1", "F#2"; C1 = 36).
 const ACT_NAMES = { loopIn: "Pętla klipu: IN", loopOut: "Pętla klipu: OUT", loopOn: "Pętla klipu wł/wył", out: "Wyjście na 2. monitor", play: "Play/pauza klipu", clear: "Wyczyść pętlę", freeze: "Freeze", rec: "Nagrywanie", arm: "Zapisz do sceny",
-  mplay: "Maska play/pauza", crt: "CRT wł/wył", wipe: "Losuj wipe", presNext: "Następny zestaw figur", gen: "Losuj figury" };
+  mplay: "Maska play/pauza", crt: "CRT wł/wył", wipe: "Losuj wipe", glRand: "Losuj glitche", glOff: "Reset glitchy", presNext: "Następny zestaw figur", gen: "Losuj figury" };
 const ACT_SETS = { scene: "Scena klipu", fig: "Scena figur", mask: "Scena maski", pre: "Scena całości", master: "Master", mod: "Scena modulacji" };
 function actLabel(a) { const m = a.match(/^(scene|fig|mask|pre|master|mod)([0-7])$/); return m ? `${ACT_SETS[m[1]]} ${+m[2] + 1}` : ACT_NAMES[a] || null; }
 const NOTE_N = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -2421,6 +2459,35 @@ const modBank = makeBank(document.getElementById("modScenes"), "mod", {
 });
 refreshActMarks();
 
+// ---------------------------------------------------------------- precyzyjne suwaki
+// Ctrl (albo Alt) + przeciąganie: 10× dokładniej, Shift: 50× dokładniej (ruch względny, suwak nie skacze pod kursor).
+// Kółko myszy nad suwakiem (w Control layout zawsze, w zwykłym widoku z Ctrl/Alt/Shift): krok 1/200 zakresu, z Ctrl/Alt 10× mniejszy, z Shift 50× mniejszy.
+function fineScale(e) { return e.shiftKey ? 1 / 50 : (e.ctrlKey || e.altKey || e.metaKey) ? 1 / 10 : 0; }
+function rangeSet(r, v) {
+  const mn = +r.min, mx = +r.max, st = r.getAttribute("step"), fine = !(+st >= 1);
+  if (fine) r.step = "any";
+  r.value = Math.max(mn, Math.min(mx, v));
+  r.dispatchEvent(new Event("input", { bubbles: true }));
+  if (fine && st !== null) r.setAttribute("step", st);
+}
+document.addEventListener("pointerdown", e => {
+  const r = e.target; if (!(r instanceof HTMLInputElement) || r.type !== "range" || e.button !== 0) return;
+  const k = fineScale(e); if (!k || +r.step >= 1) return;
+  e.preventDefault(); r.setPointerCapture(e.pointerId);
+  const x0 = e.clientX, v0 = +r.value, span = (+r.max - +r.min) / Math.max(40, r.getBoundingClientRect().width);
+  const mv = ev => rangeSet(r, v0 + (ev.clientX - x0) * span * fineScale(ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey ? ev : e));
+  const up = () => { r.removeEventListener("pointermove", mv); r.removeEventListener("pointerup", up); r.removeEventListener("pointercancel", up); };
+  r.addEventListener("pointermove", mv); r.addEventListener("pointerup", up); r.addEventListener("pointercancel", up);
+}, true);
+document.addEventListener("wheel", e => {
+  const r = e.target; if (!(r instanceof HTMLInputElement) || r.type !== "range") return;
+  if (!fineScale(e) && !document.body.classList.contains("ctl")) return;   // w zwykłym widoku kółko przewija panel
+  e.preventDefault();
+  const span = +r.max - +r.min, st = +r.step, k = fineScale(e) || 1;
+  const d = (e.deltaY || e.deltaX) < 0 ? 1 : -1;
+  rangeSet(r, +r.value + d * (st >= 1 ? st : span / 200 * k));
+}, { passive: false, capture: true });
+
 addEventListener("keydown", e => {
   const tg = e.target;
   if ((tg.tagName === "INPUT" && tg.type !== "range") || tg.tagName === "SELECT") return;
@@ -2438,6 +2505,7 @@ addEventListener("keydown", e => {
   if (k === "s") toggleFreeze();
   if (k === "n") toggleRec();
   if (k === "c") runAct("crt");
+  if (k === "x") runAct("glRand");
   if (k === "p") setPicking(!picking);
   if (k === "g") runAct("gen");
   if (k === "w") runAct("wipe");
