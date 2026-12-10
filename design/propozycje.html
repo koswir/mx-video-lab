@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><title>MX lab — propozycje graficzne</title>
+<style>
+  body { margin:0; background:#0b0b0c; font-family:system-ui, sans-serif; color:#ddd; }
+  .wrap { display:grid; grid-template-columns:repeat(4, 300px); gap:18px; padding:18px; }
+  .cap { font:600 13px system-ui; color:#fff; margin:0 0 2px; } .sub { font-size:11px; color:#999; margin:0 0 8px; line-height:1.35; min-height:44px; }
+  .p { border-radius:6px; padding:10px 12px; min-height:560px; }
+  .row { display:grid; grid-template-columns:92px 1fr 46px; align-items:center; gap:6px; margin:5px 0; font-size:11.5px; }
+  .row label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .v { text-align:right; }
+  .trk { position:relative; height:16px; }
+  .scn { display:grid; grid-template-columns:repeat(4, 1fr); gap:4px; margin:6px 0; }
+  .scn div { text-align:center; padding:4px 0 3px; font-size:12px; }
+  .scn small { display:block; font-size:9px; opacity:.6; }
+  .btns { display:flex; gap:4px; flex-wrap:wrap; margin:6px 0; } .btns span { padding:3px 8px; font-size:11px; }
+
+  /* A — rack studyjny */
+  .A { background:#1b1c1f; border:1px solid #2c2d31; font-family:"Inter", system-ui; }
+  .A h3 { margin:12px -12px 6px; padding:4px 12px; font:700 10px/1.4 system-ui; letter-spacing:.14em; color:#c9c9c9; background:linear-gradient(#2a2b30,#222327);
+          border-top:1px solid #34353a; border-bottom:1px solid #111; display:flex; justify-content:space-between; }
+  .A h3 i { font-style:normal; color:#777; font-weight:500; letter-spacing:0; }
+  .A .trk::before { content:""; position:absolute; left:0; right:0; top:7px; height:2px; background:#0d0d0f; box-shadow:0 1px 0 #2e2f33; }
+  .A .trk b { position:absolute; top:7px; left:0; height:2px; background:#ffb000; }
+  .A .trk u { position:absolute; top:2px; width:8px; height:12px; margin-left:-4px; background:linear-gradient(#e8e8e8,#9a9a9a); border-radius:1px; box-shadow:0 1px 2px #000; }
+  .A .v { font:12px "JetBrains Mono", ui-monospace, monospace; color:#ffb000; text-shadow:0 0 6px #ffb00055; }
+  .A .scn div { background:#26272b; border:1px solid #3a3b40; border-radius:3px; }
+  .A .scn .cur { border-color:#ffb000; background:#33291a; } .A .scn .tgt { box-shadow:0 0 0 1px #29a3ff inset; } .A .scn .set small { color:#ffb000; opacity:1; }
+  .A .btns span { background:#2b2c31; border:1px solid #3f4046; border-radius:3px; } .A .btns .on { background:#ffb000; color:#000; border-color:#ffb000; }
+  .A .led { display:inline-block; width:6px; height:6px; border-radius:50%; background:#3a3a3a; margin-left:4px; } .A .led.on { background:#ff3b30; box-shadow:0 0 6px #ff3b30; }
+
+  /* B — fosfor / OSD */
+  .B { background:#040805; border:1px solid #0f2a14; font-family:"VT323", "IBM Plex Mono", ui-monospace, monospace; color:#5dff7a;
+       background-image:repeating-linear-gradient(0deg, #0000 0 2px, #00ff4008 2px 3px); text-shadow:0 0 4px #39ff6a66; }
+  .B h3 { margin:12px 0 4px; font:13px ui-monospace, monospace; color:#9dffb0; letter-spacing:.08em; border-bottom:1px dashed #1f5a2a; padding-bottom:2px; display:flex; justify-content:space-between; }
+  .B h3 i { font-style:normal; color:#2f9a45; }
+  .B .row { font:12px ui-monospace, monospace; } .B .row label { color:#3fcf5c; }
+  .B .trk { font:12px ui-monospace, monospace; letter-spacing:-1px; color:#2a7a3a; } .B .trk em { color:#5dff7a; font-style:normal; }
+  .B .v { color:#b8ffc6; }
+  .B .scn div { border:1px solid #1f5a2a; font-family:ui-monospace, monospace; } .B .scn .cur { background:#5dff7a; color:#031; text-shadow:none; } .B .scn .tgt { border:1px dashed #b8ffc6; }
+  .B .btns span { border:1px solid #2f9a45; font-family:ui-monospace, monospace; } .B .btns .on { background:#5dff7a; color:#031; text-shadow:none; }
+
+  /* C — nowoczesny, kolor na sekcję */
+  .C { background:#16171b; border:1px solid #23252b; font-family:"Inter", system-ui; }
+  .C .sec { background:#1d1f25; border-radius:10px; padding:6px 10px 8px; margin:10px 0; border-left:3px solid var(--c); }
+  .C h3 { margin:2px 0 4px; font:600 12px system-ui; color:#fff; display:flex; justify-content:space-between; align-items:center; }
+  .C h3 i { font-style:normal; font-size:10px; color:#9aa; background:#2a2d35; padding:1px 7px; border-radius:10px; }
+  .C .trk::before { content:""; position:absolute; left:0; right:0; top:6px; height:4px; border-radius:2px; background:#2c2f37; }
+  .C .trk b { position:absolute; top:6px; left:0; height:4px; border-radius:2px; background:var(--c); }
+  .C .trk u { position:absolute; top:2px; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:#fff; box-shadow:0 0 0 3px color-mix(in srgb, var(--c) 35%, transparent); }
+  .C .v { font:11px ui-monospace, monospace; color:#cfd3dc; background:#262930; border-radius:4px; padding:1px 4px; }
+  .C .scn div { background:#262930; border-radius:7px; } .C .scn .cur { background:var(--c); color:#000; } .C .scn .tgt { box-shadow:0 0 0 2px #fff inset; }
+  .C .btns span { background:#262930; border-radius:14px; padding:3px 10px; } .C .btns .on { background:var(--c); color:#000; }
+
+  /* D — Panasonic beż (hołd dla WJ-MX10) */
+  .D { background:#cfcabd; border:1px solid #a9a394; color:#2b2a27; font-family:"Helvetica Neue", Arial, sans-serif; }
+  .D h3 { margin:12px -12px 6px; padding:3px 12px; font:700 10px Arial; letter-spacing:.12em; color:#f4f1ea; background:#4a4a4f; display:flex; justify-content:space-between; }
+  .D h3 i { font-style:normal; color:#c9c6bd; font-weight:400; letter-spacing:0; }
+  .D .row label { color:#3a3934; }
+  .D .trk::before { content:""; position:absolute; left:0; right:0; top:6px; height:4px; background:#2b2b2e; border-radius:2px; box-shadow:inset 0 1px 2px #000; }
+  .D .trk u { position:absolute; top:0; width:10px; height:16px; margin-left:-5px; background:linear-gradient(90deg,#222,#555 45%,#ddd 50%,#555 55%,#222); border-radius:2px; }
+  .D .v { font:12px "DSEG7 Classic", ui-monospace, monospace; color:#e43; background:#1b0b08; padding:0 4px; border-radius:2px; }
+  .D .scn div { background:#e9e5da; border:1px solid #8d887b; border-radius:3px; box-shadow:0 2px 0 #8d887b; }
+  .D .scn .cur { background:#e8b21e; } .D .scn .tgt { background:#4a8bd6; color:#fff; }
+  .D .btns span { background:#e9e5da; border:1px solid #8d887b; border-radius:3px; box-shadow:0 2px 0 #8d887b; } .D .btns .on { background:#d8402f; color:#fff; }
+</style></head><body>
+<div class="wrap" id="w"></div>
+<script>
+const rows = [["Feedback", .92, "0.920"], ["Wzmocnienie Y", .55, "1.030"], ["Peaking", .23, "0.35"], ["Rozmycie w pętli", .0, "0.00"], ["Szum", .1, "0.006"]];
+const gl = [["Jasność ciągnie", .3, "0.300"], ["Ringing", .5, "0.500"], ["Echo linii", .2, "0.200"]];
+const scn = cls => `<div class="scn">${[1,2,3,4,5,6,7,8].map(i => `<div class="${i===1?"cur set":i===6?"tgt set":i<4?"set":""}">${i}<small>${i===1?"bieżąca":i===6?"cel T":i<4?"2 efekt.":"—"}</small></div>`).join("")}</div>`;
+function track(k, v) {
+  if (k === "B") { const n = 14, f = Math.round(v * n); return `<div class="trk"><em>${"█".repeat(f)}</em>${"░".repeat(n - f)}</div>`; }
+  return `<div class="trk"><b style="width:${v*100}%"></b><u style="left:${v*100}%"></u></div>`;
+}
+const rws = (k, arr) => arr.map(([l, v, t]) => `<div class="row"><label>${l}</label>${track(k, v)}<span class="v">${t}</span></div>`).join("");
+const H = (k, t, r) => k === "B" ? `<h3>&gt; ${t.toUpperCase()}<i>[reset]</i></h3>` : `<h3>${k === "C" ? t : t.toUpperCase()}<i>${r || "⟲ reset"}</i></h3>`;
+const D = [
+  ["A", "A — Rack studyjny", "Grafit, sekcje jak moduły w racku, bursztynowe wartości jak wyświetlacze LED, płaskie suwaki z kapslem jak fadery."],
+  ["B", "B — Fosfor / OSD", "Zielony monitor, monospace, paski z bloków jak menu ekranowe miksera z lat 80. Najbardziej „retro video”."],
+  ["C", "C — Nowoczesny", "Spokojne ciemne karty, każda sekcja ma swój kolor (mikser, glitch, kamera, mod, makro). Najczytelniejszy przy wielu suwakach."],
+  ["D", "D — Panasonic beż", "Hołd dla obudowy WJ-MX10: beżowy panel, ciemne paski sekcji, czerwone 7-segmentowe wartości, przyciski jak klawisze."],
+];
+w.innerHTML = D.map(([k, t, d]) => {
+  const sec = (title, arr, c, extra = "") => k === "C" ? `<div class="sec" style="--c:${c}">${H(k, title)}${rws(k, arr)}${extra}</div>` : H(k, title) + rws(k, arr) + extra;
+  return `<div><p class="cap">${t}</p><p class="sub">${d}</p><div class="p ${k}" style="--c:#5aa9ff">
+    <div class="btns"><span class="on">Freeze</span><span>Wyczyść pętlę</span><span>↶</span><span>↷</span>${k==="A"?'<span>Nagrywaj<i class="led on"></i></span>':'<span>● Nagrywaj</span>'}</div>
+    ${sec("Tor analogowy", rows, "#5aa9ff")}
+    ${sec("Circuit bending", gl, "#ff4fa3", `<div class="row"><label>Transform</label>${track(k, .5)}<span class="v">0.500</span></div>` + scn())}
+    ${sec("Makro 1 · Fala", [["Makro 1", .62, "0.620"]], "#ffc23d", `<div class="row" style="opacity:.7"><label>→ Feedback</label><span>0.90 … 0.95</span><span></span></div><div class="row" style="opacity:.7"><label>→ Wzmocn. Y</label><span>1.03 … 1.20</span><span></span></div>`)}
+  </div></div>`; }).join("");
+</script>
+</body></html>
