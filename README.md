@@ -197,6 +197,15 @@ Działa jak kamera ustawiona krzywo do monitora w pętli: każde okrążenie dok
 ucieka w głąb jak tunel. Wartości są w stopniach na klatkę, suwak jest bardzo dokładny przy zerze
 (dwuklik = 0). Mała ogniskowa to szeroki kąt i mocna perspektywa, duża to prawie płasko.
 
+### Negatyw analogowy
+
+W grupie Tor analogowy: **Negatyw (analogowy)** działa płynnie, jak wzmacniacz odwracający.
+Przy 0 jest pozytyw, przy 0,5 obraz gaśnie do szarości, przy 1 jest pełny negatyw. W pętli odwrócenie
+powtarza się co okrążenie: przy wysokim feedbacku obraz miga pozytyw/negatyw co klatkę, a czarne tło
+ustala się na szarości (w trybie mix przy feedbacku 0,5 na ok. 1/3 jasności). **Negatyw: tylko jasność**
+odwraca samą luminancję i zostawia kolory (zwykły negatyw odwraca też chrominancję, więc kolory przechodzą
+w dopełniające). Cyfrowy „Nega” z toru VIDEO1 zostaje bez zmian (przełącznik, po kwantyzacji).
+
 ### Zakładka Glitch
 
 Wszystkie zakłócenia są w osobnej zakładce **Glitch** (w Control layout też jako osobna sekcja), z przyciskiem

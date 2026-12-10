@@ -290,6 +290,8 @@ const P = [
   ["hue",    "Faza / hue [°/klatkę]",-20,20, 3,   .01, "Tor analogowy", 2],
   ["sharp",  "Peaking / ostrość",   0, 1.5, .35, .01,  "Tor analogowy"],
   ["cdel",   "Opóźn. chromy [px]", -6, 6,   1.5, .1,   "Tor analogowy"],
+  ["aNega",  "Negatyw (analogowy)", 0, 1,   0,   .001, "Tor analogowy"],
+  ["aNegaY", "Negatyw: tylko jasność",0, 1, 0,   1,    "Tor analogowy"],
   ["noise",  "Szum",                0, .05, .006,.001, "Tor analogowy"],
   ["dx",     "Przesunięcie H [px]",-4, 4,   .3,  .001, "Geometria (timing)", 3],
   ["dy",     "Przesunięcie V [linie]",-4,4, 0,   .001, "Geometria (timing)", 3],
@@ -378,7 +380,7 @@ const MASK_TYPES = ["Trinitron (aperture grille)", "Shadow mask (delta)", "Slot 
 const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mspeed: v => (2 ** v).toFixed(2) + "×", morph: v => v.toFixed(2) + " s", mode: v => MODES[v], wipeShape: v => SHAPES[v], inp: v => INPUTS[v],
   keyPan: v => v ? "mix" : "wzmoc.", crtMaskType: v => MASK_TYPES[v],
   injFreq: v => { const f = injHz(v); return f >= 1e6 ? (f / 1e6).toFixed(2) + " MHz" : f >= 1e3 ? (f / 1e3).toFixed(1) + " kHz" : f >= 10 ? f.toFixed(1) + " Hz" : f.toFixed(2) + " Hz"; },
-  bDir: v => DIRS[v], gDir: v => DIRS[v],
+  bDir: v => DIRS[v], aNegaY: v => v ? "tak" : "nie (też kolor)", gDir: v => DIRS[v],
   injShape: v => ["sinus", "kwadrat", "piła", "szum S&H"][v], injTo: v => ["jasność", "kolor", "synchro H"][v],
   sDbMode: v => ["wył.", "odwróć bit", "bit = 0", "bit = 1"][v], sDbBit: v => "D" + v + " (" + (1 << v) + ")" };
 let grp = "";
@@ -541,7 +543,7 @@ uniform float fb, mode, keyLo, keyHi, wipe, joyX, joyY;
 uniform float gain, lift, sat, hue, sharp, cdel, noise;
 uniform float tiltX, tiltY, fov;
 uniform float glSync, glJit, glRoll, glSmear, glChroma, glDrop, glRate, glAddr, glFreeze;
-uniform float bDir, gDir;
+uniform float bDir, gDir, aNega, aNegaY;
 uniform float bWarp, bTear, bRing, bRingF, bStreak, bFold, bRainbow;
 uniform float sClip, sHpf, sXcol, sBurst, sHan, sEcho, sEchoN, sGhost, sGhostD, sDbMode, sDbBit;
 uniform float injAmt, injShape, injTo, injPh, injL, injX, inRoll, inSkew, sDirty;
@@ -751,6 +753,9 @@ void main(){
   if (sHan > 0.) { float d = (mod(ln, 2.) * 2. - 1.) * sHan * .9; C = mat2(cos(d), sin(d), -sin(d), cos(d)) * C; }
   if (sClip > 0.) { Y = min(Y * (1. + sClip * 3.) - sClip * .12, 1.); C = clamp(C * (1. + sClip * 2.), -.25, .25); }
   float a = radians(hue); C = mat2(cos(a),sin(a),-sin(a),cos(a)) * C * sat;
+  if (aNega > 0.) {                        // wzmacniacz odwracający w torze analogowym: płynnie od pozytywu przez szarość do negatywu
+    Y = mix(Y, 1. - Y, aNega); if (aNegaY < .5) C = mix(C, -C, aNega);
+  }
   Y = Y*gain + lift;
   if (digi > .5) {                        // kwantyzacja 8 bit / paint 1..8 bit
     float lv = exp2(paint) - 1.;
