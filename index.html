@@ -354,16 +354,16 @@
     <h2>Źródła</h2>
     <div id="modList"></div>
   </div>
+  <div id="tabCrt" hidden>
+    <div class="note" style="margin-top:0">Działa tylko na podgląd i nagranie, nie wraca do pętli. Klawisz C: CRT wł/wył.</div>
+    <div><button id="crtReset" title="Wszystkie ustawienia CRT i monitora do wartości domyślnych">⟲ Reset CRT i monitora</button></div>
+    <div id="crtSliders"></div>
+  </div>
   <div id="tabMacro" hidden>
     <div class="note" style="margin-top:0">Makro rusza kilkoma suwakami naraz, każdym w jego własnym zakresie od–do. Wąski zakres daje 128 kroków MIDI na krótkim odcinku, więc sterowanie jest precyzyjne. <b>Learn</b>: ustaw stan początkowy, kliknij Learn, przestaw suwaki do stanu końcowego i kliknij Learn jeszcze raz.</div>
     <div><button id="macAdd" title="Dodaj makro (do 16)">+ Dodaj makro</button><button id="macStop" hidden>■ Zakończ learn</button><span class="note" id="macHint"></span></div>
     <div id="macSliders" hidden></div>
     <div id="macList"></div>
-  </div>
-  <div id="tabCrt" hidden>
-    <div class="note" style="margin-top:0">Działa tylko na podgląd i nagranie, nie wraca do pętli. Klawisz C: CRT wł/wył.</div>
-    <div><button id="crtReset" title="Wszystkie ustawienia CRT i monitora do wartości domyślnych">⟲ Reset CRT i monitora</button></div>
-    <div id="crtSliders"></div>
   </div>
   <div id="tabShapes" hidden>
     <div class="note" style="margin-top:0">Figury generatora (wejście „figury”). Zmiany widać od razu. „w obrazie” = figura widoczna na wejściu, „wipe” = figura tworzy kształt wipe.</div>
@@ -2484,7 +2484,7 @@ function thumbTick() {
 const ctlBtn = document.getElementById("ctlBtn");
 // Strony control layoutu: bez przewijania w bok. Strona 2 = Figury, a gdy strona 1 dalej się nie mieści,
 // przechodzą na nią kolejne sekcje (Mod, CRT, Klipy). Podgląd jest na obu stronach.
-const CTL_TABS = ["tabMain", "tabGlitch", "tabCam", "tabClips", "tabShapes", "tabMod", "tabMacro", "tabCrt"], CTL_MOVE = ["tabShapes", "tabCam", "tabMacro", "tabGlitch", "tabMod", "tabCrt", "tabClips"];
+const CTL_TABS = ["tabMain", "tabGlitch", "tabCam", "tabClips", "tabShapes", "tabMod", "tabCrt", "tabMacro"], CTL_MOVE = ["tabShapes", "tabCam", "tabGlitch", "tabMod", "tabCrt", "tabMacro", "tabClips"];
 const CTL_NAMES = { tabMain: "Mikser", tabGlitch: "Glitch", tabCam: "Kamera", tabClips: "Klipy", tabShapes: "Figury", tabMod: "Mod", tabMacro: "Makro", tabCrt: "CRT" };
 const uiEl = document.getElementById("ui"), pgBtns = [...document.querySelectorAll("#ctlPages button")];
 let ctlPage = 1, ctlP2 = ["tabShapes"], ctlColW = 0;
