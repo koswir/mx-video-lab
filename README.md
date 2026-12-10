@@ -344,6 +344,31 @@ Klik w pusty slot zapisuje, klik w zapisany przywołuje z czasem morfingu, Shift
 Na przycisku widać liczbę aktywnych efektów. Sceny działają z **sync z masterem**, MIDI learn (●) i domyślnymi padami
 na nutach 84–91. Zapisują się w przeglądarce i w pliku projektu.
 
+### Morph i transform scen
+
+Sceny całości, glitchy i modulacji mają każda własny **Morph [s]**: przywołanie sceny przechodzi płynnie przez ten czas.
+W scenach modulacji pasujące źródła (ten sam typ na tej samej pozycji) zmieniają płynnie tempo, pasmo i amount celów,
+a reszta wygasa albo narasta.
+
+**Transform** to ręczny morph do sceny-celu. **Cel transformu** wybierasz suwakiem (scena 1–8, „brak”) albo
+**Alt+klikiem** na scenie (pomarańczowa przerywana ramka). Suwak **Transform** 0…1 przesuwa od bieżącej sceny
+(zielone tło) do celu. Przykład: przywołana scena 1, cel 6, Transform 0,5 = połowa drogi z 1 do 6. Po przywołaniu
+innej sceny Transform działa od niej. Bez przywołanej sceny punktem wyjścia jest stan z chwili ruszenia suwaka.
+Transform da się sterować z MIDI, z LFO/audio (cel modulacji) i z makr.
+
+### Makra (zakładka Makro)
+
+8 makr. Każde to suwak 0…1 (z MIDI learn ● jak każdy suwak), który ustawia swoje cele, każdy w zakresie **od–do**.
+Wąski zakres daje 128 kroków MIDI na krótkim odcinku, np. feedback 0,90–0,95, więc sterowanie jest precyzyjne.
+Jedno makro może też ruszać kilkoma parametrami naraz, każdym w innym kierunku. Zakres idzie w skali suwaka,
+więc parametry logarytmiczne zmieniają się równo.
+
+- **Learn**: ustaw stan początkowy, kliknij ● Learn, przestaw suwaki do stanu końcowego, kliknij ■ Learn.
+  Każdy przestawiony suwak trafia do makra: od = wartość sprzed, do = wartość po. Makro staje na 1.
+- **+ parametr** dodaje cel ręcznie, a od/do wpisujesz w polach liczbowych. × usuwa cel, ✕ czyści makro.
+- Makra przesuwają suwaki (widać to i działa z cofaniem). Same makra nie zapisują się w scenach, ale ich
+  ustawienia zapisują się w przeglądarce i w projekcie. Makra można też modulować LFO/audio.
+
 ### Losowanie glitchy
 
 **🎲 Losuj glitche** (zakładka Glitch, klawisz `X`, z kropką MIDI learn) zeruje glitche i włącza 2–4 losowe

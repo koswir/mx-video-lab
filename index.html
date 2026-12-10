@@ -20,7 +20,13 @@
   .sc { display:flex; align-items:center; }
   .scene { flex:1; display:flex; flex-direction:column; align-items:center; padding:4px 2px; margin:0; min-width:0; }
   .scene small { color:#888; font-size:10px; white-space:nowrap; }
-  .scene.set { border-color:#4c8; } .scene.hit { background:#4c8; color:#000; }
+  .scene.set { border-color:#4c8; } .scene.cur { box-shadow:inset 0 0 0 1px #4c8; background:#1d3326; }
+  .scene.tgt { outline:2px dashed #e93; outline-offset:-2px; }
+  .mac .mtg { display:grid; grid-template-columns:1fr 54px 54px 18px; gap:3px; align-items:center; margin:2px 0; }
+  .mac .mtg select { min-width:0; } .mac .mtg input { width:100%; box-sizing:border-box; min-width:0; }
+  .obj.mac .row { grid-template-columns:84px 1fr 44px 16px; }
+  body.ctl .obj.mac .row { grid-template-columns:70px 1fr 34px 12px; }
+  .mac .mname { width:110px; } .mac .mlearn.on { background:#d22; color:#fff; } .mac .mtg-h { color:#777; font-size:10px; } .scene.hit { background:#4c8; color:#000; }
   #arm.on, #freezeBtn.on { background:#f80; color:#000; }
   #rec.on { background:#d22; color:#fff; } #ctlBtn.on, #outBtn.on { background:#2a6; color:#000; }
   #recLinks a { display:block; color:#8cf; margin:3px 0; word-break:break-all; }
@@ -30,7 +36,7 @@
   input[type=text] { background:#222; color:#ddd; border:1px solid #333; border-radius:3px; padding:3px 6px; font:inherit; }
   #ui { width:300px; overflow-y:auto; padding:10px 12px; background:#111; border-left:1px solid #222; }
   h1 { font-size:13px; margin:0 0 8px; }
-  .tabs { display:flex; gap:4px; margin:0 0 8px; }
+  .tabs { display:flex; flex-wrap:wrap; gap:4px; margin:0 0 8px; }
   .tabs button { flex:1; margin:0; padding:5px; }
   .tabs button.on { background:#3a3a3a; border-color:#666; color:#fff; }
   .obj { border:1px solid #2a2a2a; border-radius:4px; padding:6px; margin:6px 0; background:#161616; }
@@ -80,7 +86,12 @@
   body.ctl #ui { flex:1; width:auto; height:100vh; box-sizing:border-box; overflow:hidden; border:0;
     columns:250px; column-gap:16px; column-fill:auto; font-size:11px; }
   body.ctl #ui::before { content:""; display:block; height:var(--pvh, 200px); }
-  body.ctl #tabClips, body.ctl #tabShapes { break-before:column; }
+  body.ctl #tabShapes { break-before:column; }
+  /* długie kontenery suwaków mogą się dzielić między kolumny (inaczej skaczą do następnej i zostawiają dziury) */
+  body.ctl #ui #sliders, body.ctl #ui #glitchSliders, body.ctl #ui #camSliders, body.ctl #ui #crtSliders, body.ctl #ui #modList,
+  body.ctl #ui #clipList, body.ctl #ui #maskList, body.ctl #ui #macList, body.ctl #ui #sceneSliders { break-inside:auto; }
+  body.ctl #ui > div > div:not([id]) { break-after:avoid; }        /* rząd przycisków nie zostaje sam na dole kolumny */
+  body.ctl .thumb { max-height:96px; width:auto; }
   .thumb { display:block; position:static; width:100%; max-width:100%; height:auto; aspect-ratio:4/3; background:#000; margin:3px 0; border:1px solid #333; box-sizing:border-box; break-inside:avoid; }
   body.ctl #ui > h1, body.ctl .tabs, body.ctl #ui .note, body.ctl #mmView { display:none; }
   body.ctl #ui > div[hidden] { display:block !important; }
@@ -88,8 +99,6 @@
   #ctlPages { display:none; } body.ctl #ctlPages { display:flex; gap:3px; position:fixed; left:12px; z-index:10; }
   #ctlPages button { flex:1; margin:0; padding:3px 4px; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #ctlPages button.on { background:#3a3a3a; border-color:#4c8; color:#fff; }
-  body.ctl #tabClips::before, body.ctl #tabCrt::before, body.ctl #tabShapes::before { display:block; font-size:12px; font-weight:bold; color:#4c8; margin:10px 0 2px; }
-  body.ctl #tabClips::before { content:"KLIPY"; } body.ctl #tabCrt::before { content:"CRT"; } body.ctl #tabShapes::before { content:"FIGURY"; }
   body.ctl h2 { margin:8px 0 2px; break-after:avoid; }
   body.ctl .row { margin:1px 0; grid-template-columns:88px 1fr 44px 14px; break-inside:avoid; }
   body.ctl .scenes, body.ctl .obj, body.ctl .li, body.ctl #ui > div > div { break-inside:avoid; }
@@ -97,7 +106,7 @@
   body.ctl button, body.ctl select { padding:2px 5px; margin:1px 1px 1px 0; }
   /* gęściej: etykiety w jednej linii, niższe suwaki i przyciski */
   body.ctl #ui { columns:232px; column-gap:12px; padding:6px 8px; line-height:1.15; }
-  body.ctl .row { grid-template-columns:82px 1fr 38px 12px; gap:3px; margin:0; min-height:15px; }
+  body.ctl .row { grid-template-columns:82px 1fr 38px 12px; gap:3px; margin:0; min-height:var(--rh, 15px); }
   body.ctl .row label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   body.ctl input[type=range] { height:13px; margin:0; }
   body.ctl h2 { margin:5px 0 1px; font-size:10px; }
@@ -105,10 +114,14 @@
   body.ctl button, body.ctl select { padding:1px 4px; font-size:11px; }
   body.ctl .obj { padding:3px 5px; margin:3px 0; } body.ctl .obj .row { grid-template-columns:70px 1fr 30px; }
   body.ctl .obj-h { margin-bottom:2px; } body.ctl .li { padding:1px 5px; margin:1px 0; }
-  body.ctl #tabClips::before, body.ctl #tabCrt::before, body.ctl #tabShapes::before, body.ctl #tabMod::before, body.ctl #tabGlitch::before, body.ctl #tabCam::before { margin:6px 0 1px; }
-  body.ctl #tabCam::before { display:block; font-size:12px; font-weight:bold; color:#4c8; content:"KAMERA I MONITOR W PĘTLI"; }
-  body.ctl #tabGlitch::before { display:block; font-size:12px; font-weight:bold; color:#4c8; content:"GLITCH"; }
-  body.ctl #tabMod::before { display:block; font-size:12px; font-weight:bold; color:#4c8; content:"MODULACJA"; }
+  /* tytuły sekcji w control layout siedzą w pierwszym bloku sekcji, więc nie zostają same na dole kolumny */
+  body.ctl #tabClips > h2:first-of-type::before, body.ctl #tabCrt > div:nth-of-type(2)::before, body.ctl #tabShapes > div:nth-of-type(2)::before,
+  body.ctl #tabMod > div:nth-of-type(2)::before, body.ctl #tabMacro > div:nth-of-type(2)::before, body.ctl #tabGlitch > div:nth-of-type(2)::before, body.ctl #tabCam > div:nth-of-type(2)::before {
+    display:block; font-size:12px; font-weight:bold; color:#4c8; margin:6px 0 1px; letter-spacing:0; text-transform:none; }
+  body.ctl #tabClips > h2:first-of-type::before { content:"KLIPY"; } body.ctl #tabCrt > div:nth-of-type(2)::before { content:"CRT"; }
+  body.ctl #tabShapes > div:nth-of-type(2)::before { content:"FIGURY"; } body.ctl #tabMod > div:nth-of-type(2)::before { content:"MODULACJA"; }
+  body.ctl #tabMacro > div:nth-of-type(2)::before { content:"MAKRO"; } body.ctl .mac .mtg { margin:1px 0; } body.ctl .mac .mtg input, body.ctl .mac .mtg select { font-size:10px; padding:0 2px; }
+  body.ctl #tabGlitch > div:nth-of-type(2)::before { content:"GLITCH"; } body.ctl #tabCam > div:nth-of-type(2)::before { content:"KAMERA I MONITOR W PĘTLI"; }
   body.ctl .thumb { margin:2px 0; }
 </style>
 </head>
@@ -117,7 +130,7 @@
 <div id="view"><div id="yt"><div id="ytPlayer"></div></div><div id="cover"></div><canvas id="c" width="960" height="720"></canvas></div>
 <div id="ui">
   <h1>MX feedback — pętla PROGRAM OUT → SOURCE</h1>
-  <div class="tabs"><button data-tab="tabMain" class="on">Mikser</button><button data-tab="tabGlitch">Glitch</button><button data-tab="tabCam">Kamera</button><button data-tab="tabClips">Klipy</button><button data-tab="tabShapes">Figury</button><button data-tab="tabMod">Mod</button><button data-tab="tabCrt">CRT</button></div>
+  <div class="tabs"><button data-tab="tabMain" class="on">Mikser</button><button data-tab="tabGlitch">Glitch</button><button data-tab="tabCam">Kamera</button><button data-tab="tabClips">Klipy</button><button data-tab="tabShapes">Figury</button><button data-tab="tabMod">Mod</button><button data-tab="tabMacro">Makro</button><button data-tab="tabCrt">CRT</button></div>
   <div id="msg"></div>
   <div id="tabMain">
   <div>
@@ -224,7 +237,8 @@
     <h2>Sceny glitchy</h2>
     <div><label class="ck"><input type="checkbox" class="sync" data-set="glitch"> sync z masterem</label> <span class="note">nuty 84–91</span></div>
     <div class="scenes" id="glitchScenes"></div>
-    <div class="note" style="margin-top:0">Klik w pusty slot zapisuje wszystkie suwaki glitchy, klik w zapisany przywołuje (z czasem morfingu), Shift+klik nadpisuje, prawy klik czyści.</div>
+    <div id="glSceneSliders"></div>
+    <div class="note" style="margin-top:0">Klik w pusty slot zapisuje wszystkie suwaki glitchy, klik w zapisany przywołuje (z czasem morfingu), Shift+klik nadpisuje, prawy klik czyści, Alt+klik = cel transformu.</div>
     <div id="glitchSliders"></div>
   </div>
   <div id="tabCam" hidden>
@@ -239,8 +253,15 @@
     <h2>Sceny modulacji</h2>
     <div><label class="ck"><input type="checkbox" class="sync" data-set="mod"> sync z masterem</label> <span class="note">nuty 76–83</span></div>
     <div class="scenes" id="modScenes"></div>
+    <div id="modSceneSliders"></div>
     <h2>Źródła</h2>
     <div id="modList"></div>
+  </div>
+  <div id="tabMacro" hidden>
+    <div class="note" style="margin-top:0">Makro rusza kilkoma suwakami naraz, każdym w jego własnym zakresie od–do. Wąski zakres daje 128 kroków MIDI na krótkim odcinku, więc sterowanie jest precyzyjne. <b>Learn</b>: ustaw stan początkowy, kliknij Learn, przestaw suwaki do stanu końcowego i kliknij Learn jeszcze raz.</div>
+    <div><button id="macStop" hidden>■ Zakończ learn</button><span class="note" id="macHint"></span></div>
+    <div id="macSliders" hidden></div>
+    <div id="macList"></div>
   </div>
   <div id="tabCrt" hidden>
     <div class="note" style="margin-top:0">Działa tylko na podgląd i nagranie, nie wraca do pętli. Klawisz C: CRT wł/wył.</div>
@@ -398,14 +419,23 @@ const P = [
   ["mpos",   "Pozycja maski",       0, 1,   0,   .0001,"Maska"],
   ["mspeed", "Prędkość maski",     -3, 2,   0,   .001, "Maska"],  // log2
   ["morph",  "Morph [s]",           0, 10,  0,   .01,  "Sceny"],
+  ["trPre",  "Transform",           0, 1,   0,   .001, "Sceny"],
+  ["trPreT", "Cel transformu",      0, 8,   0,   1,    "Sceny"],
+  ["glMorph","Morph [s]",           0, 10,  0,   .01,  "Sceny glitchy"],
+  ["trGl",   "Transform",           0, 1,   0,   .001, "Sceny glitchy"],
+  ["trGlT",  "Cel transformu",      0, 8,   0,   1,    "Sceny glitchy"],
+  ["modMorph","Morph [s]",          0, 10,  0,   .01,  "Sceny modulacji"],
+  ["trMod",  "Transform",           0, 1,   0,   .001, "Sceny modulacji"],
+  ["trModT", "Cel transformu",      0, 8,   0,   1,    "Sceny modulacji"],
+  ...Array.from({ length: 8 }, (_, i) => ["mac" + (i + 1), "Makro " + (i + 1), 0, 1, 0, .001, "Makro"]),
 ];
 const V = {}; P.forEach(p => V[p[0]] = p[4]);
 let freeze = false;
 
 // ---------------------------------------------------------------- UI
 const sl = document.getElementById("sliders"), inputs = {};
-const BOXES = { Film: "filmSliders", Maska: "maskSliders", Sceny: "sceneSliders", "Monitor i CRT (tylko podgląd i nagranie)": "crtSliders" };
-let morph = null;                            // trwające przejście między scenami
+const BOXES = { Film: "filmSliders", Maska: "maskSliders", Sceny: "sceneSliders", "Sceny glitchy": "glSceneSliders", "Sceny modulacji": "modSceneSliders", Makro: "macSliders", "Monitor i CRT (tylko podgląd i nagranie)": "crtSliders" };
+let morphK = {};                             // trwające przejścia między scenami: klucz → { f, t, t0, d }
 const MODES = ["mix", "luma key", "wipe", "key odwr.", "chroma"];
 const SHAPES = ["koło", "kwadrat", "romb", "gwiazda", "krzyż", "poziomy", "pionowy", "ukos", "żaluzje", "zegar", "maska", "figury"];
 const INPUTS = ["figury", "klip", "grabber", "czarne"], INPUT_V = ["gen", "clip", "cam", "black"];
@@ -413,7 +443,8 @@ const CAM_TYPES = ["CCD", "CMOS", "Newvicon (lampa)", "Saticon (lampa)"];
 const DIRS = ["→ w prawo", "← w lewo", "↑ w górę", "↓ w dół", "losowo"];
 const injHz = p => .1 * 10 ** (p * 7.7);      // 0.1 Hz … 5 MHz, skala logarytmiczna
 const MASK_TYPES = ["Trinitron (aperture grille)", "Shadow mask (delta)", "Slot mask (TV)", "PVM/BVM (gęsta)"];
-const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mspeed: v => (2 ** v).toFixed(2) + "×", morph: v => v.toFixed(2) + " s", mode: v => MODES[v], wipeShape: v => SHAPES[v], inp: v => INPUTS[v],
+const HOOK = {}, FMT = { speed: v => (2 ** v).toFixed(2) + "×", mspeed: v => (2 ** v).toFixed(2) + "×", morph: v => v.toFixed(2) + " s", glMorph: v => v.toFixed(2) + " s", modMorph: v => v.toFixed(2) + " s",
+  trPreT: v => v ? "scena " + v : "brak", trGlT: v => v ? "scena " + v : "brak", trModT: v => v ? "scena " + v : "brak", mode: v => MODES[v], wipeShape: v => SHAPES[v], inp: v => INPUTS[v],
   keyPan: v => v ? "mix" : "wzmoc.", crtMaskType: v => MASK_TYPES[v],
   injFreq: v => { const f = injHz(v); return f >= 1e6 ? (f / 1e6).toFixed(2) + " MHz" : f >= 1e3 ? (f / 1e3).toFixed(1) + " kHz" : f >= 10 ? f.toFixed(1) + " Hz" : f.toFixed(2) + " Hz"; },
   bDir: v => DIRS[v], bDirSpd: v => (.1 * 200 ** v).toFixed(2) + "/s", gDirSpd: v => (.1 * 200 ** v).toFixed(2) + "/s", aNegaY: v => v ? "tak" : "nie (też kolor)", gDir: v => DIRS[v],
@@ -435,7 +466,7 @@ for (const [k, lab, mn, mx, d, st, g, curve] of P) {
   row.innerHTML = `<label>${lab}</label><input type=range min=${imn} max=${imx} step=${ist} value=${toPos(d)} title="Dwuklik: wartość domyślna"><span></span><button class=learn title="MIDI learn">●</button>`;
   const inp = row.querySelector("input"), out = row.querySelector("span");
   const upd = () => { V[k] = toVal(+inp.value); out.textContent = FMT[k] ? FMT[k](V[k]) : V[k].toFixed(dec); };
-  inp.oninput = () => { upd(); HOOK[k]?.(); if (morph) delete morph.to[k]; }; upd();
+  inp.oninput = () => { upd(); HOOK[k]?.(); delete morphK[k]; }; upd();
   inp.ondblclick = () => { inp.value = toPos(d); upd(); HOOK[k]?.(); };
   row.querySelector(".learn").onclick = e => startLearn(k, e.target);
   inputs[k] = { inp, upd, toPos, toVal, imn, imx, st, btn: row.querySelector(".learn") };
@@ -444,7 +475,7 @@ for (const [k, lab, mn, mx, d, st, g, curve] of P) {
 // reset: wartości domyślne z tabeli P (bez wejścia miksera)
 const P_DEF = Object.fromEntries(P.map(p => [p[0], p[4]]));
 function resetKeys(keys, what) {
-  for (const k of keys) { if (k === "inp") continue; if (morph) delete morph.to[k]; setParam(k, P_DEF[k]); }
+  for (const k of keys) { if (k === "inp") continue; delete morphK[k]; setParam(k, P_DEF[k]); }
   msg(`Reset: ${what}.`);
 }
 const GLITCH_GROUPS = ["Circuit bending (enhancer)", "Sygnał CVBS (bending)", "Oscylator (wstrzyknięcie)", "Wejście bez synchro", "Bufor cyfrowy i synchro"];
@@ -458,7 +489,7 @@ const GL_POOL = { bWarp: [.2, .7, 1], bTear: [.2, .6], bRing: [.2, .5], bStreak:
   glAddr: [.2, .6], glFreeze: [.15, .5], glSync: [.15, .5], glJit: [.2, .6], glRoll: [.1, .4], glSmear: [.15, .5], glChroma: [.15, .5], glDrop: [.2, .6] };
 function randomGlitch() {
   const keys = P.filter(p => GLITCH_GROUPS.includes(p[6])).map(p => p[0]);
-  for (const k of keys) { if (morph) delete morph.to[k]; setParam(k, P_DEF[k]); }
+  for (const k of keys) { delete morphK[k]; setParam(k, P_DEF[k]); }
   const rnd = (a, b) => a + Math.random() * (b - a), pool = Object.keys(GL_POOL).sort(() => Math.random() - .5);
   const n = 2 + Math.floor(Math.random() * 3), picked = pool.slice(0, n);
   for (const k of picked) {
@@ -479,8 +510,13 @@ document.getElementById("camReset").onclick = () => resetKeys(P.filter(p => /w p
 document.querySelectorAll(".grpReset").forEach(b => b.onclick = () => resetKeys(P.filter(p => p[6] === b.dataset.g).map(p => p[0]), b.dataset.g));
 document.getElementById("mixReset").onclick = () => resetKeys(P.filter(p => MIX_GROUPS.includes(p[6])).map(p => p[0]), "wszystkie parametry miksera");
 document.getElementById("crtReset").onclick = () => resetKeys(P.filter(p => BOXES[p[6]] === "crtSliders").map(p => p[0]), "CRT i monitor");
-function setParam(k, v) { const s = inputs[k]; s.inp.value = s.toPos(v); s.upd(); HOOK[k]?.(); }
-function setPos(k, pos) { const s = inputs[k]; if (s.st >= 1) pos = Math.round(pos); s.inp.value = pos; s.upd(); HOOK[k]?.(); }
+// wartości ustawiane z kodu (morph, transform, makra, MIDI) bez zaokrąglania do kroku suwaka
+function rawSet(s, pos) {
+  if (s.st >= 1) { s.inp.value = Math.round(pos); s.upd(); return; }
+  const st = s.inp.getAttribute("step"); s.inp.step = "any"; s.inp.value = pos; s.upd(); s.inp.setAttribute("step", st);
+}
+function setParam(k, v) { const s = inputs[k]; rawSet(s, s.toPos(v)); HOOK[k]?.(); }
+function setPos(k, pos) { const s = inputs[k]; rawSet(s, pos); HOOK[k]?.(); }
 
 // ---------------------------------------------------------------- MIDI (Web MIDI)
 const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} } };
@@ -1127,7 +1163,7 @@ randomGen();
 // ---------------------------------------------------------------- zakładki panelu
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
   document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
-  for (const id of ["tabMain", "tabGlitch", "tabCam", "tabClips", "tabShapes", "tabMod", "tabCrt"]) document.getElementById(id).hidden = id !== b.dataset.tab;
+  for (const id of ["tabMain", "tabGlitch", "tabCam", "tabClips", "tabShapes", "tabMod", "tabMacro", "tabCrt"]) document.getElementById(id).hidden = id !== b.dataset.tab;
   if (b.dataset.tab === "tabShapes") renderObjs();
 });
 
@@ -1750,7 +1786,7 @@ function step() {
   else { g2.fillStyle = "#000"; g2.fillRect(0, 0, W, H); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gen); liveW = W; liveH = H; }
   step.figWipe = figWipe;
   if (maskVid && maskVid.readyState >= 2) { gl.bindTexture(gl.TEXTURE_2D, maskTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, maskVid); }
-  mediaTick(); maskTick(); morphTick(); modTick();
+  mediaTick(); maskTick(); morphTick(); modTick(); xformTick(); macroTick();
 
   frame++;
   if (!freeze && frame % Math.max(1, V.strobe) === 0) {
@@ -2053,16 +2089,19 @@ function makeBank(el, prefix, o) {
     `<div class="sc"><button class="scene" data-i="${i}"><b>${i + 1}</b><small>—</small></button><button class="learn" data-act="${prefix}${i}" title="MIDI learn">●</button></div>`).join("");
   const btns = [...el.querySelectorAll(".scene")];
   const bank = {
-    render() { btns.forEach((b, i) => { b.classList.toggle("set", o.has(i)); b.querySelector("small").textContent = o.label(i); }); },
+    cur: -1,
+    render() { const tg = o.tgt ? o.tgt() : -1;
+      btns.forEach((b, i) => { b.classList.toggle("set", o.has(i)); b.classList.toggle("cur", o.tgt !== undefined && bank.cur === i && o.has(i));
+        b.classList.toggle("tgt", tg === i); b.querySelector("small").textContent = o.label(i); }); },
     hit(i, force = false) {
-      if (force || !o.has(i)) { if (o.save(i) !== false) { bank.render(); flash(btns[i]); } return; }
+      if (force || !o.has(i)) { if (o.save(i) !== false) { bank.cur = i; o.saved?.(i); bank.render(); flash(btns[i]); } return; }
       bank.recall(i);
     },
-    recall(i) { if (o.has(i)) { o.recall(i); flash(btns[i]); } },
+    recall(i) { if (o.has(i)) { bank.cur = i; o.recall(i); bank.render(); flash(btns[i]); } },
   };
   btns.forEach((b, i) => {
-    b.onclick = e => bank.hit(i, e.shiftKey);
-    b.oncontextmenu = e => { e.preventDefault(); o.clear(i); bank.render(); };
+    b.onclick = e => { if (e.altKey && o.setTgt) { o.setTgt(i); bank.render(); return; } bank.hit(i, e.shiftKey); };
+    b.oncontextmenu = e => { e.preventDefault(); o.clear(i); if (bank.cur === i) bank.cur = -1; bank.render(); };
   });
   bank.render();
   return bank;
@@ -2118,27 +2157,28 @@ const maskBank = makeBank(document.getElementById("maskScenes"), "mask", {
 renderMasks(); renderClips(); renderScenes();
 
 // ---------------------------------------------------------------- sceny całości z morphem
-const SCENE_EXCL = ["pos", "speed", "mpos", "mspeed", "morph"];
+const SCENE_EXCL = ["pos", "speed", "mpos", "mspeed", ...P.filter(p => /^(Sceny|Makro)/.test(p[6])).map(p => p[0])];   // sterowanie scenami i makra nie należą do scen
 let presetSlots = Array(8).fill(null);
 try { JSON.parse(store.get("mxfbScenePresets") || "[]").slice(0, 8).forEach((x, i) => presetSlots[i] = x && typeof x === "object" ? x : null); } catch (e) {}
 // Sceny/projekty zapisane przed dodaniem nowych suwaków ich nie zawierają — brakujące klucze wracają do wartości domyślnych,
 // żeby stara scena wyglądała tak jak wtedy, gdy była zapisana.
 function withDefaults(o) { const r = {}; for (const [k] of P) if (k !== "inp" && !SCENE_EXCL.includes(k)) r[k] = P_DEF[k]; return Object.assign(r, o); }
-function startMorph(target, fill = true) {
+function startMorph(target, fill = true, dur = V.morph * 1000) {
   if (fill) target = withDefaults(target);
-  const dur = V.morph * 1000, to = {}, from = {};
+  const t0 = performance.now();
   for (const k in target) {
     if (!inputs[k] || SCENE_EXCL.includes(k) || typeof target[k] !== "number") continue;
-    if (!dur || inputs[k].st >= 1) { setParam(k, target[k]); continue; }   // przełączniki zmieniają się od razu
-    if (target[k] !== V[k]) { from[k] = V[k]; to[k] = target[k]; }
+    if (!dur || inputs[k].st >= 1) { delete morphK[k]; setParam(k, target[k]); continue; }   // przełączniki zmieniają się od razu
+    if (target[k] !== V[k]) morphK[k] = { f: V[k], t: target[k], t0, d: dur }; else delete morphK[k];
   }
-  morph = dur && Object.keys(to).length ? { t0: performance.now(), dur, from, to } : null;
 }
 function morphTick() {
-  if (!morph) return;
-  const a = Math.min(1, (performance.now() - morph.t0) / morph.dur), e = a * a * (3 - 2 * a);
-  for (const k in morph.to) setParam(k, morph.from[k] + (morph.to[k] - morph.from[k]) * e);
-  if (a >= 1) morph = null;
+  const now = performance.now();
+  for (const k in morphK) {
+    const m = morphK[k], a = Math.min(1, (now - m.t0) / m.d), e = a * a * (3 - 2 * a);
+    setParam(k, m.f + (m.t - m.f) * e);
+    if (a >= 1) delete morphK[k];
+  }
 }
 const presetBank = makeBank(document.getElementById("presetScenes"), "pre", {
   has: i => !!presetSlots[i],
@@ -2147,8 +2187,10 @@ const presetBank = makeBank(document.getElementById("presetScenes"), "pre", {
     const o = {}; for (const [k] of P) if (!SCENE_EXCL.includes(k)) o[k] = V[k];
     presetSlots[i] = o; store.set("mxfbScenePresets", JSON.stringify(presetSlots)); msg(`Scena ${i + 1}: zapisano wszystkie suwaki.`);
   },
-  recall(i) { startMorph(presetSlots[i]); },
+  recall(i) { sceneRecall2("pre", i); },
   clear(i) { presetSlots[i] = null; store.set("mxfbScenePresets", JSON.stringify(presetSlots)); },
+  tgt: () => Math.round(V.trPreT) - 1, setTgt: i => setParam("trPreT", Math.round(V.trPreT) === i + 1 ? 0 : i + 1),
+  saved: i => sceneSaved("pre", i),
 });
 
 // sceny glitchy: tylko suwaki z zakładki Glitch
@@ -2164,9 +2206,67 @@ const glitchBank = makeBank(document.getElementById("glitchScenes"), "glsc", {
     const o = {}; for (const k of GL_KEYS) o[k] = V[k];
     glitchSlots[i] = o; saveGlitchScenes(); msg(`Scena glitchy ${i + 1}: zapisano (${glActive(o)} aktywnych efektów).`);
   },
-  recall(i) { const t = {}; for (const k of GL_KEYS) t[k] = P_DEF[k]; startMorph(Object.assign(t, glitchSlots[i]), false); },
+  recall(i) { sceneRecall2("gl", i); },
   clear(i) { glitchSlots[i] = null; saveGlitchScenes(); },
+  tgt: () => Math.round(V.trGlT) - 1, setTgt: i => setParam("trGlT", Math.round(V.trGlT) === i + 1 ? 0 : i + 1),
+  saved: i => sceneSaved("gl", i),
 });
+
+// ---------------------------------------------------------------- morph i transform scen (całość, glitche, modulacja)
+// Transform: suwak 0…1 przechodzi od bieżącej sceny (ostatnio przywołanej albo stanu z chwili ruszenia suwaka) do sceny-celu.
+// Przywołanie innej sceny przy suwaku > 0 ląduje od razu w odpowiednim punkcie drogi do celu.
+const parFill = (o, keys) => { const r = {}; for (const k of keys) r[k] = P_DEF[k]; return Object.assign(r, o); };
+const SCN = {
+  pre: { tr: "trPre", trT: "trPreT", mk: "morph", bank: () => presetBank, slots: () => presetSlots,
+         keys: () => P.map(p => p[0]).filter(k => !SCENE_EXCL.includes(k)), base: null, last: "" },
+  gl:  { tr: "trGl", trT: "trGlT", mk: "glMorph", bank: () => glitchBank, slots: () => glitchSlots, keys: () => GL_KEYS, base: null, last: "" },
+  mod: { tr: "trMod", trT: "trModT", mk: "modMorph", bank: () => modBank, slots: () => modSlots, mod: true, base: null, last: "" },
+};
+function parLerp(A, B, t) {
+  const r = {};
+  for (const k in A) {
+    const s = inputs[k]; if (!s || !(k in B)) { r[k] = A[k]; continue; }
+    if (s.st >= 1) { r[k] = t < .5 ? A[k] : B[k]; continue; }
+    const pa = s.toPos(A[k]), pb = s.toPos(B[k]); r[k] = s.toVal(pa + (pb - pa) * t);
+  }
+  return r;
+}
+function scnSlot(c, i) {                       // zapisana scena, uzupełniona o brakujące klucze
+  const x = c.slots()[i]; if (!x) return null;
+  if (c.mod) return x;
+  const keys = c.keys(); return c === SCN.pre ? Object.assign(parFill({}, keys), x) : parFill(x, keys);
+}
+function scnSnap(c) { if (c.mod) return JSON.parse(JSON.stringify(mods)); const o = {}; for (const k of c.keys()) o[k] = V[k]; return o; }
+function scnTarget(c, base) {                  // baza przesunięta o transform w stronę celu
+  const t = EV[c.tr], T = Math.round(V[c.trT]) - 1, tgt = T >= 0 ? scnSlot(c, T) : null;
+  if (!tgt || t <= 0) return base;
+  return c.mod ? modLerp(base, tgt, t) : parLerp(base, tgt, t);
+}
+function sceneSaved(id, i) { const c = SCN[id]; c.base = scnSlot(c, i); }
+function sceneRecall2(id, i) {
+  const c = SCN[id]; c.base = scnSlot(c, i);
+  const target = scnTarget(c, c.base), dur = V[c.mk] * 1000;
+  if (c.mod) modGo(target, dur); else startMorph(target, false, dur);
+  c.last = scnKey(c);
+}
+const scnKey = c => [EV[c.tr], Math.round(V[c.trT]), c.bank().cur].join("|");
+let scnPrevT = {};
+function xformTick() {
+  for (const id in SCN) {
+    const c = SCN[id], t = EV[c.tr], key = scnKey(c);
+    if ((scnPrevT[id] || 0) <= 0 && t > 0 && !c.base) c.base = scnSnap(c);   // bez przywołanej sceny: baza = stan sprzed ruszenia
+    if (t <= 0 && c.bank().cur < 0) c.base = null;
+    scnPrevT[id] = t;
+    if (key === c.last) continue;
+    c.last = key;
+    if (!c.base) continue;
+    const target = scnTarget(c, c.base);
+    if (c.mod) modApply(target);
+    else for (const k in target) { if (!inputs[k] || SCENE_EXCL.includes(k)) continue; delete morphK[k]; if (V[k] !== target[k]) setParam(k, target[k]); }
+  }
+  modMorphTick();
+}
+for (const id in SCN) HOOK[SCN[id].trT] = () => SCN[id].bank().render();
 
 // ---------------------------------------------------------------- master 1–8
 // Nic nie zapisuje: odpala pole N w każdym zestawie z zaznaczonym „sync z masterem”.
@@ -2260,8 +2360,8 @@ function thumbTick() {
 const ctlBtn = document.getElementById("ctlBtn");
 // Strony control layoutu: bez przewijania w bok. Strona 2 = Figury, a gdy strona 1 dalej się nie mieści,
 // przechodzą na nią kolejne sekcje (Mod, CRT, Klipy). Podgląd jest na obu stronach.
-const CTL_TABS = ["tabMain", "tabGlitch", "tabCam", "tabClips", "tabShapes", "tabMod", "tabCrt"], CTL_MOVE = ["tabShapes", "tabCam", "tabGlitch", "tabMod", "tabCrt", "tabClips"];
-const CTL_NAMES = { tabMain: "Mikser", tabGlitch: "Glitch", tabCam: "Kamera", tabClips: "Klipy", tabShapes: "Figury", tabMod: "Mod", tabCrt: "CRT" };
+const CTL_TABS = ["tabMain", "tabGlitch", "tabCam", "tabClips", "tabShapes", "tabMod", "tabMacro", "tabCrt"], CTL_MOVE = ["tabShapes", "tabCam", "tabMacro", "tabGlitch", "tabMod", "tabCrt", "tabClips"];
+const CTL_NAMES = { tabMain: "Mikser", tabGlitch: "Glitch", tabCam: "Kamera", tabClips: "Klipy", tabShapes: "Figury", tabMod: "Mod", tabMacro: "Makro", tabCrt: "CRT" };
 const uiEl = document.getElementById("ui"), pgBtns = [...document.querySelectorAll("#ctlPages button")];
 let ctlPage = 1, ctlP2 = ["tabShapes"], ctlColW = 0;
 const isCtl = () => document.body.classList.contains("ctl");
@@ -2283,11 +2383,20 @@ function ctlFit() {                          // podgląd = szerokość pierwszej
   Object.assign(document.getElementById("ctlPages").style, { top: h + 14 + "px", width: w + "px" });
   uiEl.style.setProperty("--pvh", h + 34 + "px");
 }
+function ctlFill() {                        // wolne miejsce na dole ostatniej kolumny: rozsuń wiersze, aż kolumny wypełnią ekran
+  const fits = () => uiEl.scrollWidth <= uiEl.clientWidth + 2;
+  if (!fits()) return;
+  let lo = 15, hi = 30;
+  while (hi - lo > .4) { const m = (lo + hi) / 2; uiEl.style.setProperty("--rh", m + "px"); if (fits()) lo = m; else hi = m; }
+  uiEl.style.setProperty("--rh", lo + "px");
+}
 function ctlPaginate() {                     // przenoś sekcje na stronę 2, aż strona 1 zmieści się w oknie
   if (!isCtl()) return;
   const keep = ctlPage, before = ctlP2.join();
+  uiEl.style.setProperty("--rh", "15px");
   ctlP2 = ["tabShapes"]; ctlPage = 1; ctlApply();
   for (let i = 1; uiEl.scrollWidth > uiEl.clientWidth + 2 && i < CTL_MOVE.length; i++) { ctlP2.push(CTL_MOVE[i]); ctlApply(); }
+  ctlFill();
   ctlPage = keep; ctlApply(); ctlFit();
   if (before !== ctlP2.join()) requestAnimationFrame(layout);
 }
@@ -2333,7 +2442,7 @@ const FILM_KEYS = ["pos", "speed", "mpos", "mspeed", "morph"];
 document.getElementById("save").onclick = () => { store.set("mxfbPreset", JSON.stringify(V)); msg("Suwaki zapisane w przeglądarce (do pliku: „Preset → plik”)."); };
 document.getElementById("load").onclick = () => {
   let s = {}; try { s = JSON.parse(store.get("mxfbPreset") || "{}"); } catch(e){}
-  morph = null; for (const k in s) if (inputs[k] && !FILM_KEYS.includes(k)) setParam(k, s[k]);
+  morphK = {}; for (const k in s) if (inputs[k] && !FILM_KEYS.includes(k)) setParam(k, s[k]);
   msg("Wczytano szybki zapis.");
 };
 
@@ -2347,7 +2456,7 @@ function downloadJSON(obj, name) {
 document.getElementById("pfPreset").onclick = () => downloadJSON({ format: "mx-video-lab preset", version: 1, sliders: sliderSnap() }, `mx-preset-${stamp()}.json`);
 document.getElementById("pfProject").onclick = () => downloadJSON({
   format: "mx-video-lab project", version: 1, sliders: sliderSnap(),
-  shapes: genObjs, scenePresets: presetSlots, clipScenes: scenes, maskScenes, figScenes, shapePresets, mods, modScenes: modSlots, glitchScenes: glitchSlots,
+  shapes: genObjs, scenePresets: presetSlots, clipScenes: scenes, maskScenes, figScenes, shapePresets, mods, modScenes: modSlots, glitchScenes: glitchSlots, macros,
   sync, keyColor: keyIn.value, loops, midi: midiMapObj("projekt"),
   clipList: clips.map(c => ({ name: c.name, key: c.key })), maskList: masks.map(c => ({ name: c.name, key: c.key, video: !!c.video })),
 }, `mx-projekt-${stamp()}.json`);
@@ -2366,13 +2475,14 @@ function placeholdersKeep(list, src, prefix, have) {   // nowa kolejność z pro
   list.length = 0; list.push(...out);
 }
 function applyProject(d) {
-  if (!d || typeof d !== "object" || !d.sliders && !d.clipScenes && !d.scenePresets && !d.glitchScenes) throw new Error("to nie jest plik presetu ani projektu MX lab");
+  if (!d || typeof d !== "object" || !d.sliders && !d.clipScenes && !d.scenePresets && !d.glitchScenes && !d.macros) throw new Error("to nie jest plik presetu ani projektu MX lab");
   const done = [];
   const sl = okSliders(d.sliders);
-  if (sl) { morph = null; const sd = withDefaults(sl); for (const k in sd) if (!(k in sl) && !FILM_KEYS.includes(k)) setParam(k, sd[k]); for (const k in sl) if (!FILM_KEYS.includes(k)) setParam(k, sl[k]); done.push("suwaki"); }
+  if (sl) { morphK = {}; const sd = withDefaults(sl); for (const k in sd) if (!(k in sl) && !FILM_KEYS.includes(k)) setParam(k, sd[k]); for (const k in sl) if (!FILM_KEYS.includes(k)) setParam(k, sl[k]); done.push("suwaki"); }
   if (Array.isArray(d.shapes)) { genObjs = cleanObjs(d.shapes); renderObjs(); done.push("figury"); }
   if (fill8(presetSlots, d.scenePresets, okSliders)) { store.set("mxfbScenePresets", JSON.stringify(presetSlots)); presetBank.render(); done.push("sceny całości"); }
   if (fill8(scenes, d.clipScenes, okScene)) { saveScenes(); renderScenes(); done.push("sceny klipów"); }
+  if (Array.isArray(d.macros)) { macros = cleanMacros(d.macros); saveMacros(); renderMacros(); done.push("makra"); }
   if (fill8(glitchSlots, d.glitchScenes, okSliders)) { saveGlitchScenes(); glitchBank.render(); done.push("sceny glitchy"); }
   if (fill8(maskScenes, d.maskScenes, okScene)) { saveMaskScenes(); maskBank.render(); done.push("sceny masek"); }
   if (fill8(figScenes, d.figScenes, cleanObjs)) { store.set("mxfbFigScenes", JSON.stringify(figScenes)); renderFig(); done.push("sceny figur"); }
@@ -2427,7 +2537,7 @@ document.getElementById("pfImp").onchange = async e => {
 // Modulacja nie zmienia suwaków: co klatkę liczona jest kopia wartości (EV), która idzie do renderu.
 // Amount działa w skali suwaka (te same krzywe co gałka), 1 = cały zakres.
 const LFO_SHAPES = ["sinus", "trójkąt", "piła", "kwadrat", "losowy S&H", "losowy płynny"];
-const MOD_TARGETS = P.filter(([k, , , , , st]) => st < 1 && !FILM_KEYS.includes(k) && (U[k] || US[k] || UC[k] || k === "crtLineW")).map(p => p[0]);
+const MOD_TARGETS = P.filter(([k, , , , , st]) => st < 1 && !FILM_KEYS.includes(k) && (U[k] || US[k] || UC[k] || k === "crtLineW" || /^(trPre|trGl|trMod|mac\d)$/.test(k))).map(p => p[0]);
 // cele w figurach: "f<nr>.<pole>", np. f0.size = figura 1, rozmiar
 const FIG_TG = [["size", "Rozmiar"], ["cx", "Środek X"], ["cy", "Środek Y"], ["ax", "Ruch X"], ["ay", "Ruch Y"], ["spd", "Tempo"],
   ["rot", "Obrót"], ["kat", "Kąt"], ["pulse", "Puls"], ["light", "Jasność"], ["hue", "Odcień"]];
@@ -2624,10 +2734,129 @@ const modBank = makeBank(document.getElementById("modScenes"), "mod", {
   has: i => !!modSlots[i],
   label: i => modSlots[i] ? `${modSlots[i].length} źr.` : "—",
   save(i) { modSlots[i] = cleanMods(JSON.parse(JSON.stringify(mods))); store.set("mxfbModScenes", JSON.stringify(modSlots)); msg(`Scena modulacji ${i + 1}: ${mods.length} źródeł.`); },
-  recall(i) { for (const m of mods) dropRT(m); mods = cleanMods(JSON.parse(JSON.stringify(modSlots[i]))); renderMods(); saveMods(); },
+  recall(i) { sceneRecall2("mod", i); },
   clear(i) { modSlots[i] = null; store.set("mxfbModScenes", JSON.stringify(modSlots)); },
+  tgt: () => Math.round(V.trModT) - 1, setTgt: i => setParam("trModT", Math.round(V.trModT) === i + 1 ? 0 : i + 1),
+  saved: i => sceneSaved("mod", i),
 });
+// morph i transform modulacji: pasujące źródła (ten sam typ na tej samej pozycji) przechodzą płynnie, reszta wygasza/narasta amount
+const MOD_LIN = ["phase", "thr", "rng", "att", "rel"], MOD_LOG = ["rate", "lo", "hi"];
+const cloneMod = m => ({ ...m, tg: m.tg.map(t => ({ ...t })) });
+function modLerp(A, B, t) {
+  const out = [], n = Math.max(A.length, B.length);
+  const fade = (m, f) => { const c = cloneMod(m); c.tg.forEach(x => x.a *= f); return c; };
+  for (let i = 0; i < n; i++) {
+    const a = A[i], b = B[i];
+    if (a && b && a.type === b.type) {
+      const m = cloneMod(t < .5 ? a : b);
+      for (const k of MOD_LIN) m[k] = a[k] + (b[k] - a[k]) * t;
+      for (const k of MOD_LOG) m[k] = a[k] ** (1 - t) * b[k] ** t;
+      const ks = [...new Set([...a.tg.map(x => x.k), ...b.tg.map(x => x.k)])];
+      m.tg = ks.map(k => ({ k, a: (a.tg.find(x => x.k === k)?.a || 0) * (1 - t) + (b.tg.find(x => x.k === k)?.a || 0) * t }));
+      out.push(m);
+    } else { if (a) out.push(fade(a, 1 - t)); if (b) out.push(fade(b, t)); }
+  }
+  return out;
+}
+let modUiT = 0, modMorphS = null;
+function modApply(L, final = false) {
+  const same = L.length === mods.length && L.every((m, i) => m.type === mods[i].type);
+  if (same) L.forEach((m, i) => Object.assign(mods[i], m));
+  else { for (const m of mods) dropRT(m); mods = L.map(cloneMod); renderMods(); }
+  clearTimeout(modUiT); modUiT = setTimeout(() => { renderMods(); saveMods(); }, final ? 0 : 300);
+}
+function modGo(target, dur) {
+  modMorphS = null;
+  if (!dur) { modApply(target.map(cloneMod), true); return; }
+  modMorphS = { A: mods.map(cloneMod), B: target.map(cloneMod), t0: performance.now(), d: dur };
+  modApply(modLerp(modMorphS.A, modMorphS.B, 0));
+}
+function modMorphTick() {
+  const s = modMorphS; if (!s) return;
+  const a = Math.min(1, (performance.now() - s.t0) / s.d), e = a * a * (3 - 2 * a);
+  if (a >= 1) { modMorphS = null; modApply(s.B.map(cloneMod), true); } else modApply(modLerp(s.A, s.B, e));
+}
 refreshActMarks();
+
+// ---------------------------------------------------------------- makra
+// Makro (suwak 0…1, MIDI learn jak każdy suwak) ustawia swoje cele: każdy w zakresie od–do (w skali suwaka, więc
+// parametry logarytmiczne idą równo). Learn: stan przy wciśnięciu = „od”, stan przy zakończeniu = „do”.
+const MAC_N = 8, MAC_KEYS = Array.from({ length: MAC_N }, (_, i) => "mac" + (i + 1));
+const MAC_OK = P.filter(p => !SCENE_EXCL.includes(p[0])).map(p => p[0]);
+let macros = Array.from({ length: MAC_N }, () => ({ name: "", tg: [] }));
+const cleanMacros = arr => Array.from({ length: MAC_N }, (_, i) => {
+  const x = Array.isArray(arr) ? arr[i] : null;
+  return { name: String(x?.name || "").slice(0, 30),
+    tg: (Array.isArray(x?.tg) ? x.tg : []).filter(t => t && MAC_OK.includes(t.k) && isFinite(t.a) && isFinite(t.b)).slice(0, 24).map(t => ({ k: t.k, a: +t.a, b: +t.b })) };
+});
+try { macros = cleanMacros(JSON.parse(store.get("mxfbMacros") || "[]")); } catch (e) {}
+const saveMacros = () => store.set("mxfbMacros", JSON.stringify(macros));
+const macLast = MAC_KEYS.map(k => EV[k]);
+let macLearn = -1, macSnap = null;
+const macOpts = (() => { let h = "", g = "";
+  for (const [k, lab, , , , , grp] of P) { if (!MAC_OK.includes(k)) continue;
+    if (grp !== g) { h += (g ? "</optgroup>" : "") + `<optgroup label="${grp}">`; g = grp; } h += `<option value="${k}">${lab}</option>`; }
+  return h + "</optgroup>"; })();
+const macFmt = (k, v) => inputs[k].st >= 1 ? String(Math.round(v)) : String(+v.toFixed(4));
+function macApply(i, m) {
+  for (const t of macros[i].tg) {
+    const s = inputs[t.k]; if (!s) continue; delete morphK[t.k];
+    if (s.st >= 1) { const v = Math.round(t.a + (t.b - t.a) * m); if (V[t.k] !== v) setParam(t.k, v); continue; }
+    const pa = s.toPos(t.a), pb = s.toPos(t.b); setPos(t.k, pa + (pb - pa) * m);
+  }
+}
+function macroTick() {
+  MAC_KEYS.forEach((k, i) => { const m = EV[k]; if (m === macLast[i]) return; macLast[i] = m; if (macLearn !== i) macApply(i, m); });
+}
+const macListEl = document.getElementById("macList"), macStop = document.getElementById("macStop"), macHint = document.getElementById("macHint");
+function macLearnToggle(i) {
+  if (macLearn === i) {                                   // koniec: zmienione suwaki trafiają do makra
+    const mc = macros[i], ch = [];
+    for (const k of MAC_OK) if (Math.abs(V[k] - macSnap[k]) > 1e-9) {
+      const t = mc.tg.find(x => x.k === k); if (t) { t.a = macSnap[k]; t.b = V[k]; } else mc.tg.push({ k, a: macSnap[k], b: V[k] }); ch.push(k);
+    }
+    mc.tg = mc.tg.slice(0, 24); macLearn = -1; macSnap = null; saveMacros();
+    setParam(MAC_KEYS[i], 1); macLast[i] = EV[MAC_KEYS[i]] = V[MAC_KEYS[i]];   // obraz już jest w stanie „do”
+    msg(ch.length ? `Makro ${i + 1}: ${ch.length} parametrów (${ch.map(k => P.find(p => p[0] === k)[1]).join(", ")}).` : `Makro ${i + 1}: nic się nie zmieniło, cele bez zmian.`);
+  } else {
+    if (macLearn >= 0) macLearnToggle(macLearn);
+    macLearn = i; macSnap = {}; for (const k of MAC_OK) macSnap[k] = V[k];
+    msg(`Makro ${i + 1} learn: przestaw suwaki do stanu końcowego i kliknij Learn (albo „Zakończ learn”).`);
+  }
+  renderMacros();
+}
+macStop.onclick = () => { if (macLearn >= 0) macLearnToggle(macLearn); };
+function renderMacros() {
+  macStop.hidden = macLearn < 0; macHint.textContent = macLearn >= 0 ? ` learn: makro ${macLearn + 1}` : "";
+  for (const k of MAC_KEYS) inputs[k].inp.parentElement.remove();
+  macListEl.textContent = "";
+  macros.forEach((mc, i) => {
+    const el = document.createElement("div"); el.className = "obj mac";
+    el.innerHTML = `<div class="obj-h"><b>M${i + 1}</b> <input class="mname" placeholder="nazwa makra" maxlength="30">
+      <button class="mlearn${macLearn === i ? " on" : ""}" title="Learn: stan teraz = od, stan po przestawieniu suwaków = do">${macLearn === i ? "■ Learn" : "● Learn"}</button>
+      <button class="mclr" title="Usuń wszystkie cele tego makra">✕</button></div><div class="mrow"></div>
+      ${mc.tg.length ? `<div class="mtg mtg-h"><span>parametr</span><span>od</span><span>do</span><span></span></div>` : ""}
+      ${mc.tg.map((t, j) => `<div class="mtg"><select data-j="${j}">${macOpts}</select><input type="number" step="any" data-j="${j}" data-e="a" value="${macFmt(t.k, t.a)}" title="Wartość przy makrze = 0"><input type="number" step="any" data-j="${j}" data-e="b" value="${macFmt(t.k, t.b)}" title="Wartość przy makrze = 1"><button data-x="${j}" title="Usuń cel">×</button></div>`).join("")}
+      <button class="madd" title="Dodaj cel: od = do = obecna wartość, potem wpisz zakres">+ parametr</button>`;
+    const row = inputs[MAC_KEYS[i]].inp.parentElement; el.querySelector(".mrow").replaceWith(row);
+    row.querySelector("label").textContent = mc.name || `Makro ${i + 1}`;
+    const nm = el.querySelector(".mname"); nm.value = mc.name;
+    nm.oninput = () => { mc.name = nm.value; row.querySelector("label").textContent = mc.name || `Makro ${i + 1}`; saveMacros(); };
+    el.querySelector(".mlearn").onclick = () => macLearnToggle(i);
+    el.querySelector(".mclr").onclick = () => { if (mc.tg.length && !confirm(`Usunąć wszystkie cele makra ${i + 1}?`)) return; mc.tg = []; saveMacros(); renderMacros(); };
+    el.querySelectorAll("select").forEach(sel => { const t = mc.tg[+sel.dataset.j]; sel.value = t.k;
+      sel.onchange = () => { t.k = sel.value; t.a = t.b = V[t.k]; saveMacros(); renderMacros(); }; });
+    el.querySelectorAll("input[type=number]").forEach(n => n.onchange = () => {
+      const t = mc.tg[+n.dataset.j], s = inputs[t.k], st = P.find(p => p[0] === t.k);
+      if (isFinite(+n.value) && n.value !== "") t[n.dataset.e] = Math.max(st[2], Math.min(st[3], +n.value));
+      n.value = macFmt(t.k, t[n.dataset.e]); saveMacros(); macApply(i, EV[MAC_KEYS[i]]);
+    });
+    el.querySelectorAll("[data-x]").forEach(b => b.onclick = () => { mc.tg.splice(+b.dataset.x, 1); saveMacros(); renderMacros(); });
+    el.querySelector(".madd").onclick = () => { if (mc.tg.length >= 24) return; const k = MAC_OK.find(k => !mc.tg.some(t => t.k === k)) || "fb"; mc.tg.push({ k, a: V[k], b: V[k] }); saveMacros(); renderMacros(); };
+    macListEl.appendChild(el);
+  });
+}
+renderMacros();
 
 // ---------------------------------------------------------------- precyzyjne suwaki
 // Ctrl (albo Alt) + przeciąganie: 10× dokładniej, Shift: 50× dokładniej (ruch względny, suwak nie skacze pod kursor).
@@ -2677,7 +2906,7 @@ function histTick() {
   redoStack.length = 0; histStable = cur; histPend = null; histBtns();
 }
 function histApply(st) {
-  morph = null;
+  morphK = {};
   for (const k in st.v) if (V[k] !== st.v[k]) setParam(k, st.v[k]);
   if (st.figs !== histSnap().figs) {
     genObjs = JSON.parse(st.figs).map((o, i) => ({ ...o, lt: genObjs[i]?.lt ?? 0, ang: genObjs[i]?.ang ?? 0 })); renderObjs();
