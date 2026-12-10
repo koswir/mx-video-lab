@@ -338,7 +338,13 @@ Wybór zapamiętuje przeglądarka.
 - **rack studyjny**: grafit, bursztynowe wartości jak wyświetlacze LED, suwaki jak fadery.
 - **fosfor / OSD**: zielony monitor, czcionka o stałej szerokości, paski z bloków jak menu ekranowe miksera z lat 80.
 - **nowoczesna**: ciemne karty, każda zakładka ma swój kolor (mikser niebieski, glitch różowy, kamera turkusowa, mod fioletowy, makro żółty).
-- **Panasonic beż**: beżowy panel jak obudowa WJ-MX10, czerwone wartości 7-segmentowe, przyciski jak klawisze.
+- **Panasonic beż**: beżowy panel jak obudowa WJ-MX10, wartości w zielonkawych okienkach jak wyświetlacz LCD, przyciski jak klawisze.
+
+### Wpisywanie wartości z klawiatury
+
+Kliknij liczbę po prawej stronie suwaka, wpisz wartość (przecinek albo kropka) i naciśnij **Enter**. Esc albo klik obok
+anuluje. Wartość spoza zakresu zostaje przycięta do zakresu suwaka. Prędkości filmu i maski wpisujesz jako mnożnik (np. 1,5),
+tempo kierunku losowego w zmianach na sekundę.
 
 ### Cofanie (Ctrl+Z)
 
@@ -374,8 +380,11 @@ Wąski zakres daje 128 kroków MIDI na krótkim odcinku, np. feedback 0,90–0,9
 Jedno makro może też ruszać kilkoma parametrami naraz, każdym w innym kierunku. Zakres idzie w skali suwaka,
 więc parametry logarytmiczne zmieniają się równo.
 
-- **Learn**: ustaw stan początkowy, kliknij ● Learn, przestaw suwaki do stanu końcowego, kliknij ■ Learn.
-  Każdy przestawiony suwak trafia do makra: od = wartość sprzed, do = wartość po. Makro staje na 1.
+- **Learn** zapamiętuje dwa „zdjęcia” suwaków i robi z nich makro. Przykład: feedback 0,90 i wzmocnienie 1,03 to obraz
+  spokojny, a chcesz, żeby makro doprowadzało do mocnego efektu. Klikasz ● Learn (zapamiętany stan spokojny). Przestawiasz
+  feedback na 0,95 i wzmocnienie na 1,20. Klikasz ■ Learn. Makro ma teraz dwa cele: feedback 0,90→0,95 i wzmocnienie
+  1,03→1,20. Makro na 0 = stan spokojny, na 1 = mocny efekt, w połowie = pół drogi. Suwaki, których nie ruszałeś,
+  do makra nie trafiają.
 - **+ parametr** dodaje cel ręcznie, a od/do wpisujesz w polach liczbowych. × usuwa cel, ✕ czyści makro.
 - Makra przesuwają suwaki (widać to i działa z cofaniem). Same makra nie zapisują się w scenach, ale ich
   ustawienia zapisują się w przeglądarce i w projekcie. Makra można też modulować LFO/audio.

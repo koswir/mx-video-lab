@@ -75,6 +75,8 @@
   .row { display:grid; grid-template-columns:96px 1fr 52px 18px; gap:4px; align-items:center; margin:3px 0; }
   .row input[type=range] { width:100%; }
   .row span { text-align:right; font-variant-numeric:tabular-nums; color:#aaa; }
+  .row > span.val { cursor:text; } .row > span.val:hover { text-decoration:underline dotted; }
+  .row > span.val input { width:100%; box-sizing:border-box; min-width:0; font:inherit; text-align:right; padding:0 2px; background:#000; color:#fff; border:1px solid #5af; border-radius:2px; }
   .learn { all:unset; cursor:pointer; color:#666; text-align:center; font-size:10px; }
   .learn.mapped { color:#4c8; } .learn.on { color:#f80; animation:blink .5s steps(2) infinite; }
   @keyframes blink { 50% { color:#fff; } }
@@ -197,13 +199,13 @@
 
   /* D — Panasonic beż */
   body[data-skin=panasonic] { color-scheme:light; --bg:#000; --panel:#cfcabd; --card:#dcd7cb; --line:#a9a394; --fg:#2b2a27; --dim:#6f6b61; --lab:#3a3934;
-    --btn:#e9e5da; --btnb:#8d887b; --field:#f3f0e8; --rad:3px; --acc:#e8b21e; --accfg:#111; --tgt:#2f6fc0; --val:#ff4a33; --msg:#9a2a14; --mod:#1d5fb8;
-    --vfont:"DSEG7 Classic", ui-monospace, monospace; --font:"Helvetica Neue", Arial, sans-serif; --hd:#4a4a4f; --hdfg:#f4f1ea;
+    --btn:#e9e5da; --btnb:#8d887b; --field:#f3f0e8; --rad:3px; --acc:#e8b21e; --accfg:#111; --tgt:#2f6fc0; --val:#16200a; --msg:#9a2a14; --mod:#1d5fb8;
+    --vfont:ui-monospace, "SF Mono", Menlo, monospace; --font:"Helvetica Neue", Arial, sans-serif; --hd:#4a4a4f; --hdfg:#f4f1ea;
     --th:4px; --trad:2px; --trk:#2b2b2e; --fill:#2b2b2e; --tsh:inset 0 1px 2px #000;
     --kw:9px; --kh:15px; --krad:2px; --knob:linear-gradient(90deg, #222, #555 45%, #ddd 50%, #555 55%, #222); }
   body[data-skin=panasonic] h2 { margin-left:-12px; margin-right:-12px; padding:3px 12px; letter-spacing:.12em; }
   body[data-skin=panasonic].ctl h2 { margin-left:0; margin-right:0; padding:2px 4px; }
-  body[data-skin=panasonic] .row span { background:#1b0b08; border-radius:2px; padding:0 3px; }
+  body[data-skin=panasonic] .row span { background:#b7c39a; border:1px solid #7d8766; box-shadow:inset 0 1px 2px #5c6449; border-radius:2px; padding:0 3px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   body[data-skin=panasonic] button:not(.learn):not(.grpReset), body[data-skin=panasonic] .scene { box-shadow:0 2px 0 #8d887b; }
   body[data-skin=panasonic] #rec.on { background:#d8402f; color:#fff; }
 </style>
@@ -553,8 +555,31 @@ for (const [k, lab, mn, mx, d, st, g, curve] of P) {
   inp.oninput = () => { upd(); HOOK[k]?.(); delete morphK[k]; }; upd();
   inp.ondblclick = () => { inp.value = toPos(d); upd(); HOOK[k]?.(); };
   row.querySelector(".learn").onclick = e => startLearn(k, e.target);
+  out.className = "val"; out.title = "Kliknij i wpisz wartość, Enter zatwierdza, Esc anuluje";
+  out.onclick = () => editVal(k, mn, mx, dec, out);
   inputs[k] = { inp, upd, toPos, toVal, imn, imx, st, btn: row.querySelector(".learn") };
   box.appendChild(row);
+}
+// ręczne wpisanie wartości: klik na liczbie → pole, Enter = ustaw, Esc albo klik obok = bez zmian
+const EDIT = { speed: [v => 2 ** v, x => Math.log2(x)], mspeed: [v => 2 ** v, x => Math.log2(x)],
+  bDirSpd: [v => .1 * 200 ** v, x => Math.log(x / .1) / Math.log(200)], gDirSpd: [v => .1 * 200 ** v, x => Math.log(x / .1) / Math.log(200)] };
+function editVal(k, mn, mx, dec, out) {
+  if (out.querySelector("input")) return;
+  const [show, parse] = EDIT[k] || [v => v, x => x];
+  const inp = document.createElement("input"); inp.type = "text"; inp.inputMode = "decimal";
+  inp.value = +show(V[k]).toFixed(Math.max(dec, 3));
+  out.textContent = ""; out.appendChild(inp); inp.focus(); inp.select();
+  let done = false;
+  const fin = ok => {
+    if (done) return; done = true;
+    const x = parseFloat(inp.value.replace(",", "."));
+    inp.remove();
+    if (ok && isFinite(x)) { let v = parse(x); if (isFinite(v)) { v = Math.max(mn, Math.min(mx, v)); delete morphK[k]; setParam(k, v); } }
+    inputs[k].upd();
+  };
+  inp.onkeydown = e => { e.stopPropagation(); if (e.key === "Enter") fin(true); if (e.key === "Escape") fin(false); };
+  inp.onblur = () => fin(false);
+  inp.onclick = e => e.stopPropagation();
 }
 // reset: wartości domyślne z tabeli P (bez wejścia miksera)
 const P_DEF = Object.fromEntries(P.map(p => [p[0], p[4]]));
@@ -597,7 +622,7 @@ document.getElementById("crtReset").onclick = () => resetKeys(P.filter(p => BOXE
 // wartości ustawiane z kodu (morph, transform, makra, MIDI) bez zaokrąglania do kroku suwaka
 function rawSet(s, pos) {
   if (s.st >= 1) { s.inp.value = Math.round(pos); s.upd(); return; }
-  const st = s.inp.getAttribute("step"); s.inp.step = "any"; s.inp.value = pos; s.upd(); s.inp.setAttribute("step", st);
+  s.inp.step = "any"; s.inp.value = pos; s.upd();   // krok zostaje „any”, żeby późniejsze odczyty suwaka nie zaokrąglały wartości
 }
 function setParam(k, v) { const s = inputs[k]; rawSet(s, s.toPos(v)); HOOK[k]?.(); }
 function setPos(k, pos) { const s = inputs[k]; rawSet(s, pos); HOOK[k]?.(); }
