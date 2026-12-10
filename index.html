@@ -128,6 +128,7 @@
   <div>
     <button id="reset">Wyczyść pętlę</button><button class="learn" data-act="clear" title="MIDI learn">●</button>
     <button id="mixReset" title="Wszystkie parametry miksera do wartości domyślnych (bez wejścia, filmu, maski i CRT)">⟲ Reset miksera</button>
+    <button id="undoBtn" title="Cofnij zmianę suwaków lub figur (Ctrl+Z / Cmd+Z)" disabled>↶</button><button id="redoBtn" title="Ponów (Ctrl+Shift+Z / Ctrl+Y)" disabled>↷</button>
     <button id="freezeBtn">Freeze</button><button class="learn" data-act="freeze" title="MIDI learn">●</button>
     <button id="rand">Losuj</button>
     <button id="genRand" title="Nowy losowy zestaw figur w generatorze (klawisz G)">Losuj figury</button><button class="learn" data-act="gen" title="MIDI learn">●</button>
@@ -2657,9 +2658,55 @@ document.addEventListener("wheel", e => {
   rangeSet(r, +r.value + d * (st >= 1 ? st : span / 200 * k));
 }, { passive: false, capture: true });
 
+// ---------------------------------------------------------------- cofanie (Ctrl+Z) / ponawianie (Ctrl+Shift+Z, Ctrl+Y)
+// Co 250 ms porównuje suwaki i figury z ostatnim stabilnym stanem. Zmiana trafia do historii, gdy ustanie na 0,5 s,
+// więc przeciągnięcie suwaka, morfing sceny czy losowanie to jeden krok. Modulacja nie rusza suwaków, więc nie zapełnia historii.
+const UNDO_MAX = 100, undoStack = [], redoStack = [];
+function histSnap() {
+  const v = {}; for (const [k] of P) if (!FILM_KEYS.includes(k)) v[k] = V[k];
+  return { v, figs: JSON.stringify(genObjs.map(({ lt, ang, ...o }) => o)) };
+}
+const histSame = (a, b) => a.figs === b.figs && Object.keys(a.v).every(k => a.v[k] === b.v[k]);
+let histStable = histSnap(), histPend = null, histPendT = 0;
+function histTick() {
+  const cur = histSnap();
+  if (histSame(cur, histStable)) { histPend = null; return; }
+  if (!histPend || !histSame(cur, histPend)) { histPend = cur; histPendT = performance.now(); return; }
+  if (performance.now() - histPendT < 500) return;
+  undoStack.push(histStable); if (undoStack.length > UNDO_MAX) undoStack.shift();
+  redoStack.length = 0; histStable = cur; histPend = null; histBtns();
+}
+function histApply(st) {
+  morph = null;
+  for (const k in st.v) if (V[k] !== st.v[k]) setParam(k, st.v[k]);
+  if (st.figs !== histSnap().figs) {
+    genObjs = JSON.parse(st.figs).map((o, i) => ({ ...o, lt: genObjs[i]?.lt ?? 0, ang: genObjs[i]?.ang ?? 0 })); renderObjs();
+  }
+  histStable = histSnap(); histPend = null; histBtns();
+}
+function histUndo() {
+  histTick(); if (histPend) { undoStack.push(histStable); redoStack.length = 0; histStable = histPend; histPend = null; }   // świeża, jeszcze nie zapisana zmiana
+  if (!undoStack.length) { msg("Nie ma czego cofnąć."); return; }
+  redoStack.push(histSnap()); histApply(undoStack.pop()); msg(`Cofnięto (zostało ${undoStack.length}).`);
+}
+function histRedo() {
+  if (!redoStack.length) { msg("Nie ma czego ponowić."); return; }
+  undoStack.push(histSnap()); histApply(redoStack.pop()); msg("Ponowiono.");
+}
+const undoBtn = document.getElementById("undoBtn"), redoBtn = document.getElementById("redoBtn");
+function histBtns() { undoBtn.disabled = !undoStack.length && !histPend; redoBtn.disabled = !redoStack.length; }
+undoBtn.onclick = histUndo; redoBtn.onclick = histRedo;
+setInterval(() => { histTick(); histBtns(); }, 250);
+
 addEventListener("keydown", e => {
   const tg = e.target;
-  if ((tg.tagName === "INPUT" && tg.type !== "range") || tg.tagName === "SELECT") return;
+  if ((tg.tagName === "INPUT" && tg.type !== "range") || tg.tagName === "SELECT" || tg.tagName === "TEXTAREA") return;
+  if (e.ctrlKey || e.metaKey) {
+    const k = e.key.toLowerCase();
+    if (k === "z") { e.preventDefault(); e.shiftKey ? histRedo() : histUndo(); }
+    else if (k === "y") { e.preventDefault(); histRedo(); }
+    return;                                     // inne skróty z Ctrl/Cmd zostają przeglądarce (np. Ctrl+R nie czyści pętli)
+  }
   if (e.code === "Space") { e.preventDefault(); media.toggle(); return; }
   if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && tg.type !== "range") {
     e.preventDefault(); const n = e.altKey ? 30 : e.shiftKey ? 10 : 1; stepFrames(e.key === "ArrowLeft" ? -n : n); return;

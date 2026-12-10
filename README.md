@@ -329,6 +329,14 @@ i **Dirty mix**: pętla i wejście są zsumowane zamiast miksowane, a ich podno�
 
 Wszystko da się modulować LFO albo audio. Przy wysokim feedbacku zacznij od małych wartości.
 
+### Cofanie (Ctrl+Z)
+
+**Ctrl+Z** (na Macu Cmd+Z) cofa zmiany suwaków i figur, **Ctrl+Shift+Z** albo **Ctrl+Y** ponawia. To samo robią
+przyciski ↶ ↷ obok Freeze. Krokiem jest zmiana, po której przez pół sekundy nic się nie ruszało: całe przeciągnięcie
+suwaka, przywołanie sceny, reset sekcji albo losowanie to jeden krok. Historia ma 100 kroków. Nie obejmuje pozycji
+i prędkości filmu ani maski, a modulacja (LFO, audio) nie zapisuje się w historii, bo nie przesuwa suwaków.
+Inne skróty z Ctrl/Cmd zostają przeglądarce, np. Ctrl+R odświeża stronę zamiast czyścić pętlę.
+
 ### Sceny glitchy
 
 W zakładce Glitch jest 8 scen, które pamiętają tylko suwaki glitchy (feedback, kolory i reszta miksera zostają bez zmian).
