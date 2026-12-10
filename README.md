@@ -191,7 +191,8 @@ Każdy przycisk ma kropkę MIDI learn (●), więc można go przypisać do padu.
 
 Jasność, kontrast, nasycenie, gamma i odcień obrazu wejściowego (plik, kamera, YouTube, generator),
 zanim trafi do miksera. Klucze liczą się już na skorygowanym obrazie. Dwuklik na suwaku przywraca
-wartość neutralną.
+wartość domyślną: neutralną dla wszystkiego oprócz jasności, która domyślnie wynosi 0,207 (neutralna to 0).
+Domyślny feedback to 0,947.
 
 ### Film: skrecz, prędkość, sceny
 
