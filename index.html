@@ -220,6 +220,10 @@
     <div class="note" style="margin-top:0">Zjawiska zbendowanych urządzeń wideo, w pętli się nawarstwiają. Zacznij od małych wartości. Dwuklik na suwaku = domyślna.</div>
     <div><button id="glitchRand" title="Losowe 2–4 glitche w umiarkowanych ilościach, z losowym kierunkiem (klawisz X)">🎲 Losuj glitche</button><button class="learn" data-act="glRand" title="MIDI learn">●</button>
       <button id="glitchReset" title="Wszystkie glitche do wartości domyślnych">⟲ Reset glitchy</button><button class="learn" data-act="glOff" title="MIDI learn">●</button></div>
+    <h2>Sceny glitchy</h2>
+    <div><label class="ck"><input type="checkbox" class="sync" data-set="glitch"> sync z masterem</label> <span class="note">nuty 84–91</span></div>
+    <div class="scenes" id="glitchScenes"></div>
+    <div class="note" style="margin-top:0">Klik w pusty slot zapisuje wszystkie suwaki glitchy, klik w zapisany przywołuje (z czasem morfingu), Shift+klik nadpisuje, prawy klik czyści.</div>
     <div id="glitchSliders"></div>
   </div>
   <div id="tabCam" hidden>
@@ -541,7 +545,7 @@ function onMidi(m) {
     if (actLearn) return bindAct(nid);
     const a = actMap[nid] ?? actMap[`n:*:${d1}`] ?? (d1 >= 36 && d1 <= 43 ? "scene" + (d1 - 36) : d1 >= 44 && d1 <= 51 ? "fig" + (d1 - 44)
       : d1 >= 52 && d1 <= 59 ? "mask" + (d1 - 52) : d1 >= 60 && d1 <= 67 ? "pre" + (d1 - 60)
-      : d1 >= 68 && d1 <= 75 ? "master" + (d1 - 68) : d1 >= 76 && d1 <= 83 ? "mod" + (d1 - 76) : null);
+      : d1 >= 68 && d1 <= 75 ? "master" + (d1 - 68) : d1 >= 76 && d1 <= 83 ? "mod" + (d1 - 76) : d1 >= 84 && d1 <= 91 ? "glsc" + (d1 - 84) : null);
     if (a) runAct(a);
     return;
   }
@@ -1859,6 +1863,7 @@ function runAct(a) {
   if (/^pre\d$/.test(a)) return presetBank.hit(+a.slice(3));
   if (/^master\d$/.test(a)) return masterHit(+a.slice(6));
   if (/^mod\d$/.test(a)) return modBank.hit(+a.slice(3));
+  if (/^glsc\d$/.test(a)) return glitchBank.hit(+a.slice(4));
   ({ play: () => media.toggle(), clear: clearLoop, freeze: toggleFreeze, rec: toggleRec, arm: () => toggleArm(),
      mplay: maskToggle, loopIn: () => setLoopPoint("a"), loopOut: () => setLoopPoint("b"), loopOn: loopToggle, out: () => outBtn.onclick(), crt: () => setParam("crt", V.crt ? 0 : 1), wipe: randomWipe, glRand: randomGlitch, glOff: () => glitchOff(), presNext: nextPreset, gen: () => { randomGen(); renderObjs(); setInp(0); } })[a]?.();
 }
@@ -1868,8 +1873,8 @@ refreshActMarks();
 // W pliku kanał "ch" to 1–16 (brak = dowolny kanał), nuta jako liczba (36) albo nazwa ("C1", "F#2"; C1 = 36).
 const ACT_NAMES = { loopIn: "Pętla klipu: IN", loopOut: "Pętla klipu: OUT", loopOn: "Pętla klipu wł/wył", out: "Wyjście na 2. monitor", play: "Play/pauza klipu", clear: "Wyczyść pętlę", freeze: "Freeze", rec: "Nagrywanie", arm: "Zapisz do sceny",
   mplay: "Maska play/pauza", crt: "CRT wł/wył", wipe: "Losuj wipe", glRand: "Losuj glitche", glOff: "Reset glitchy", presNext: "Następny zestaw figur", gen: "Losuj figury" };
-const ACT_SETS = { scene: "Scena klipu", fig: "Scena figur", mask: "Scena maski", pre: "Scena całości", master: "Master", mod: "Scena modulacji" };
-function actLabel(a) { const m = a.match(/^(scene|fig|mask|pre|master|mod)([0-7])$/); return m ? `${ACT_SETS[m[1]]} ${+m[2] + 1}` : ACT_NAMES[a] || null; }
+const ACT_SETS = { scene: "Scena klipu", fig: "Scena figur", mask: "Scena maski", pre: "Scena całości", master: "Master", mod: "Scena modulacji", glsc: "Scena glitchy" };
+function actLabel(a) { const m = a.match(/^(scene|fig|mask|pre|master|mod|glsc)([0-7])$/); return m ? `${ACT_SETS[m[1]]} ${+m[2] + 1}` : ACT_NAMES[a] || null; }
 const NOTE_N = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const noteName = n => NOTE_N[n % 12] + (Math.floor(n / 12) - 2);
 function parseNote(v) {
@@ -2118,8 +2123,8 @@ try { JSON.parse(store.get("mxfbScenePresets") || "[]").slice(0, 8).forEach((x, 
 // Sceny/projekty zapisane przed dodaniem nowych suwaków ich nie zawierają — brakujące klucze wracają do wartości domyślnych,
 // żeby stara scena wyglądała tak jak wtedy, gdy była zapisana.
 function withDefaults(o) { const r = {}; for (const [k] of P) if (k !== "inp" && !SCENE_EXCL.includes(k)) r[k] = P_DEF[k]; return Object.assign(r, o); }
-function startMorph(target) {
-  target = withDefaults(target);
+function startMorph(target, fill = true) {
+  if (fill) target = withDefaults(target);
   const dur = V.morph * 1000, to = {}, from = {};
   for (const k in target) {
     if (!inputs[k] || SCENE_EXCL.includes(k) || typeof target[k] !== "number") continue;
@@ -2145,6 +2150,23 @@ const presetBank = makeBank(document.getElementById("presetScenes"), "pre", {
   clear(i) { presetSlots[i] = null; store.set("mxfbScenePresets", JSON.stringify(presetSlots)); },
 });
 
+// sceny glitchy: tylko suwaki z zakładki Glitch
+const GL_KEYS = P.filter(p => GLITCH_GROUPS.includes(p[6])).map(p => p[0]);
+let glitchSlots = Array(8).fill(null);
+try { JSON.parse(store.get("mxfbGlitchScenes") || "[]").slice(0, 8).forEach((x, i) => { if (x && typeof x === "object") { const o = {}; for (const k of GL_KEYS) if (Number.isFinite(x[k])) o[k] = x[k]; glitchSlots[i] = o; } }); } catch (e) {}
+const saveGlitchScenes = () => store.set("mxfbGlitchScenes", JSON.stringify(glitchSlots));
+const glActive = o => Object.keys(GL_POOL).filter(k => k in o && o[k] !== P_DEF[k]).length;
+const glitchBank = makeBank(document.getElementById("glitchScenes"), "glsc", {
+  has: i => !!glitchSlots[i],
+  label: i => { const o = glitchSlots[i]; if (!o) return "—"; const n = glActive(o); return n ? `${n} efekt.` : "czysto"; },
+  save(i) {
+    const o = {}; for (const k of GL_KEYS) o[k] = V[k];
+    glitchSlots[i] = o; saveGlitchScenes(); msg(`Scena glitchy ${i + 1}: zapisano (${glActive(o)} aktywnych efektów).`);
+  },
+  recall(i) { const t = {}; for (const k of GL_KEYS) t[k] = P_DEF[k]; startMorph(Object.assign(t, glitchSlots[i]), false); },
+  clear(i) { glitchSlots[i] = null; saveGlitchScenes(); },
+});
+
 // ---------------------------------------------------------------- master 1–8
 // Nic nie zapisuje: odpala pole N w każdym zestawie z zaznaczonym „sync z masterem”.
 let sync = {};
@@ -2160,12 +2182,13 @@ masterEl.innerHTML = Array.from({ length: 8 }, (_, i) =>
 const masterBtns = [...masterEl.querySelectorAll(".scene")];
 function masterHit(i) {
   const on = Object.keys(sync).filter(k => sync[k]);
-  if (!on.length) { msg("Zaznacz „sync z masterem” przy którymś zestawie (wideo, maska, sceny, figury, modulacja)."); return; }
+  if (!on.length) { msg("Zaznacz „sync z masterem” przy którymś zestawie (wideo, maska, sceny, figury, modulacja, glitche)."); return; }
   if (sync.preset) presetBank.recall(i);
   if (sync.video) sceneRecall(i, true);
   if (sync.mask) maskBank.recall(i);
   if (sync.fig) figRecall(i, true);
   if (sync.mod) modBank.recall(i);
+  if (sync.glitch) glitchBank.recall(i);
   flash(masterBtns[i]);
 }
 masterBtns.forEach((b, i) => b.onclick = () => masterHit(i));
@@ -2323,7 +2346,7 @@ function downloadJSON(obj, name) {
 document.getElementById("pfPreset").onclick = () => downloadJSON({ format: "mx-video-lab preset", version: 1, sliders: sliderSnap() }, `mx-preset-${stamp()}.json`);
 document.getElementById("pfProject").onclick = () => downloadJSON({
   format: "mx-video-lab project", version: 1, sliders: sliderSnap(),
-  shapes: genObjs, scenePresets: presetSlots, clipScenes: scenes, maskScenes, figScenes, shapePresets, mods, modScenes: modSlots,
+  shapes: genObjs, scenePresets: presetSlots, clipScenes: scenes, maskScenes, figScenes, shapePresets, mods, modScenes: modSlots, glitchScenes: glitchSlots,
   sync, keyColor: keyIn.value, loops, midi: midiMapObj("projekt"),
   clipList: clips.map(c => ({ name: c.name, key: c.key })), maskList: masks.map(c => ({ name: c.name, key: c.key, video: !!c.video })),
 }, `mx-projekt-${stamp()}.json`);
@@ -2342,13 +2365,14 @@ function placeholdersKeep(list, src, prefix, have) {   // nowa kolejność z pro
   list.length = 0; list.push(...out);
 }
 function applyProject(d) {
-  if (!d || typeof d !== "object" || !d.sliders && !d.clipScenes && !d.scenePresets) throw new Error("to nie jest plik presetu ani projektu MX lab");
+  if (!d || typeof d !== "object" || !d.sliders && !d.clipScenes && !d.scenePresets && !d.glitchScenes) throw new Error("to nie jest plik presetu ani projektu MX lab");
   const done = [];
   const sl = okSliders(d.sliders);
   if (sl) { morph = null; const sd = withDefaults(sl); for (const k in sd) if (!(k in sl) && !FILM_KEYS.includes(k)) setParam(k, sd[k]); for (const k in sl) if (!FILM_KEYS.includes(k)) setParam(k, sl[k]); done.push("suwaki"); }
   if (Array.isArray(d.shapes)) { genObjs = cleanObjs(d.shapes); renderObjs(); done.push("figury"); }
   if (fill8(presetSlots, d.scenePresets, okSliders)) { store.set("mxfbScenePresets", JSON.stringify(presetSlots)); presetBank.render(); done.push("sceny całości"); }
   if (fill8(scenes, d.clipScenes, okScene)) { saveScenes(); renderScenes(); done.push("sceny klipów"); }
+  if (fill8(glitchSlots, d.glitchScenes, okSliders)) { saveGlitchScenes(); glitchBank.render(); done.push("sceny glitchy"); }
   if (fill8(maskScenes, d.maskScenes, okScene)) { saveMaskScenes(); maskBank.render(); done.push("sceny masek"); }
   if (fill8(figScenes, d.figScenes, cleanObjs)) { store.set("mxfbFigScenes", JSON.stringify(figScenes)); renderFig(); done.push("sceny figur"); }
   if (d.shapePresets && typeof d.shapePresets === "object") {

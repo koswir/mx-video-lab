@@ -329,6 +329,13 @@ i **Dirty mix**: pętla i wejście są zsumowane zamiast miksowane, a ich podno�
 
 Wszystko da się modulować LFO albo audio. Przy wysokim feedbacku zacznij od małych wartości.
 
+### Sceny glitchy
+
+W zakładce Glitch jest 8 scen, które pamiętają tylko suwaki glitchy (feedback, kolory i reszta miksera zostają bez zmian).
+Klik w pusty slot zapisuje, klik w zapisany przywołuje z czasem morfingu, Shift+klik nadpisuje, prawy klik czyści.
+Na przycisku widać liczbę aktywnych efektów. Sceny działają z **sync z masterem**, MIDI learn (●) i domyślnymi padami
+na nutach 84–91. Zapisują się w przeglądarce i w pliku projektu.
+
 ### Losowanie glitchy
 
 **🎲 Losuj glitche** (zakładka Glitch, klawisz `X`, z kropką MIDI learn) zeruje glitche i włącza 2–4 losowe
