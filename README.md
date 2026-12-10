@@ -205,11 +205,16 @@ tych filtrów. Domyślnie peaking działa na sąsiednich pikselach i tylko pozio
 gęsty i ułożony w poziome prążki.
 
 - **Rozmycie w pętli [px]** (Tor analogowy, 0–12): rozmycie 2D przed peakingiem. Im większe, tym grubsze
-  i rzadsze plamy i komórki, a wzór przestaje być poziomy. 0 = dawne zachowanie.
+  i rzadsze plamy i komórki, a wzór przestaje być poziomy. 0 = dawne zachowanie (dwuklik na suwaku).
+  Od 0 do 2 px efekt przechodzi płynnie od zwykłego peakingu, więc małe wartości nie zmieniają nagle obrazu.
+
 - **Peaking: otoczenie (× rozmycie)**: promień, z którym peaking porównuje punkt (1,3–4 × rozmycie).
   Mniejsze daje ostrzejsze, gęstsze komórki, większe szersze odstępy między nimi.
 
 Przykład: feedback 0,97, peaking 1,2, wzmocnienie Y 1,15, lift −0,03, szum 0,03, rozmycie 2,5–9 px.
+
+Sceny całości i projekty zapisane przed dodaniem nowych suwaków (rozmycie, kamera, glitche, negatyw, szum koloru)
+ustawiają te brakujące suwaki na wartości domyślne, więc wyglądają tak samo jak wtedy, gdy były zapisane.
 
 ### Szum analogowy
 

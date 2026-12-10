@@ -777,7 +777,7 @@ void main(){
   if (lBlur > 0.) {                        // dyfuzja + peaking o większym promieniu: wzór Turinga staje się grubszy i rzadszy
     float yb = mix(y0, blurY(q, lBlur, 0., aspect), min(1., lBlur));             // płynne wejście od 0 px
     float ys = blurY(q, lBlur * lSurr, .39, aspect);
-    Y = yb + sharp * (yb - ys) * 1.5;
+    Y = mix(Y, yb + sharp * (yb - ys) * 1.5, smoothstep(0., 2., lBlur));   // od 0 do 2 px płynnie od zwykłego peakingu
   }
   // --- chrominancja: 128 próbek/linię w torze cyfrowym (~1.3 MHz analogowo), z opóźnieniem
   float cw = digi > .5 ? 1./128. : 1./180.;
@@ -2115,7 +2115,11 @@ renderMasks(); renderClips(); renderScenes();
 const SCENE_EXCL = ["pos", "speed", "mpos", "mspeed", "morph"];
 let presetSlots = Array(8).fill(null);
 try { JSON.parse(store.get("mxfbScenePresets") || "[]").slice(0, 8).forEach((x, i) => presetSlots[i] = x && typeof x === "object" ? x : null); } catch (e) {}
+// Sceny/projekty zapisane przed dodaniem nowych suwaków ich nie zawierają — brakujące klucze wracają do wartości domyślnych,
+// żeby stara scena wyglądała tak jak wtedy, gdy była zapisana.
+function withDefaults(o) { const r = {}; for (const [k] of P) if (k !== "inp" && !SCENE_EXCL.includes(k)) r[k] = P_DEF[k]; return Object.assign(r, o); }
 function startMorph(target) {
+  target = withDefaults(target);
   const dur = V.morph * 1000, to = {}, from = {};
   for (const k in target) {
     if (!inputs[k] || SCENE_EXCL.includes(k) || typeof target[k] !== "number") continue;
@@ -2341,7 +2345,7 @@ function applyProject(d) {
   if (!d || typeof d !== "object" || !d.sliders && !d.clipScenes && !d.scenePresets) throw new Error("to nie jest plik presetu ani projektu MX lab");
   const done = [];
   const sl = okSliders(d.sliders);
-  if (sl) { morph = null; for (const k in sl) if (!FILM_KEYS.includes(k)) setParam(k, sl[k]); done.push("suwaki"); }
+  if (sl) { morph = null; const sd = withDefaults(sl); for (const k in sd) if (!(k in sl) && !FILM_KEYS.includes(k)) setParam(k, sd[k]); for (const k in sl) if (!FILM_KEYS.includes(k)) setParam(k, sl[k]); done.push("suwaki"); }
   if (Array.isArray(d.shapes)) { genObjs = cleanObjs(d.shapes); renderObjs(); done.push("figury"); }
   if (fill8(presetSlots, d.scenePresets, okSliders)) { store.set("mxfbScenePresets", JSON.stringify(presetSlots)); presetBank.render(); done.push("sceny całości"); }
   if (fill8(scenes, d.clipScenes, okScene)) { saveScenes(); renderScenes(); done.push("sceny klipów"); }
