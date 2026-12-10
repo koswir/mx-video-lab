@@ -2351,7 +2351,11 @@ function scnTarget(c, base) {                  // baza przesunięta o transform 
   if (!tgt || t <= 0) return base;
   return c.mod ? modLerp(base, tgt, t) : parLerp(base, tgt, t);
 }
-function sceneSaved(id, i) { const c = SCN[id]; c.base = scnSlot(c, i); }
+function sceneSaved(id, i) {                 // zapis w trakcie transformu: nowa scena = stan pośredni, suwak wraca na 0 (obraz bez skoku)
+  const c = SCN[id]; c.base = scnSlot(c, i);
+  if (V[c.tr] > 0) setParam(c.tr, 0);
+  EV[c.tr] = V[c.tr]; c.last = scnKey(c);
+}
 function sceneRecall2(id, i) {
   const c = SCN[id]; c.base = scnSlot(c, i);
   const target = scnTarget(c, c.base), dur = V[c.mk] * 1000;

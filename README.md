@@ -372,6 +372,8 @@ a reszta wygasa albo narasta.
 (zielone tło) do celu. Przykład: przywołana scena 1, cel 6, Transform 0,5 = połowa drogi z 1 do 6. Po przywołaniu
 innej sceny Transform działa od niej. Bez przywołanej sceny punktem wyjścia jest stan z chwili ruszenia suwaka.
 Transform da się sterować z MIDI, z LFO/audio (cel modulacji) i z makr.
+Zapis sceny w trakcie transformu zapisuje stan pośredni, który widać na ekranie. Nowa scena staje się bieżącą,
+a suwak Transform wraca na 0, więc obraz nie skacze. Dalsze ruszanie suwakiem prowadzi od zapisanego stanu do celu.
 
 ### Makra (zakładka Makro)
 
