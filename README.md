@@ -197,6 +197,13 @@ Działa jak kamera ustawiona krzywo do monitora w pętli: każde okrążenie dok
 ucieka w głąb jak tunel. Wartości są w stopniach na klatkę, suwak jest bardzo dokładny przy zerze
 (dwuklik = 0). Mała ogniskowa to szeroki kąt i mocna perspektywa, duża to prawie płasko.
 
+### Szum analogowy
+
+W grupie Tor analogowy: **Szum** ma teraz zakres do 0,4 (wcześniej 0,05). Powyżej ok. 0,1 szybko przechodzi
+w gęsty „śnieg”. **Szum koloru** dodaje losowy kolor (szum chrominancji). **Szum: długość ziarna [px]**
+rozciąga ziarno wzdłuż linii (1 = drobne ziarno, większe = poziome kreski jak w słabym sygnale analogowym).
+Szum jest w pętli, więc przy wysokim feedbacku się nawarstwia.
+
 ### Negatyw analogowy
 
 W grupie Tor analogowy: **Negatyw (analogowy)** działa płynnie, jak wzmacniacz odwracający.

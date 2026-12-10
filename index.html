@@ -292,7 +292,9 @@ const P = [
   ["cdel",   "Opóźn. chromy [px]", -6, 6,   1.5, .1,   "Tor analogowy"],
   ["aNega",  "Negatyw (analogowy)", 0, 1,   0,   .001, "Tor analogowy"],
   ["aNegaY", "Negatyw: tylko jasność",0, 1, 0,   1,    "Tor analogowy"],
-  ["noise",  "Szum",                0, .05, .006,.001, "Tor analogowy"],
+  ["noise",  "Szum",                0, .4,  .006,.0005,"Tor analogowy"],
+  ["noiseC", "Szum koloru",         0, .4,  0,   .0005,"Tor analogowy"],
+  ["noiseW", "Szum: długość ziarna [px]",1, 16, 1, .01, "Tor analogowy"],
   ["dx",     "Przesunięcie H [px]",-4, 4,   .3,  .001, "Geometria (timing)", 3],
   ["dy",     "Przesunięcie V [linie]",-4,4, 0,   .001, "Geometria (timing)", 3],
   ["zoom",   "Skala",               .95,1.05,1.0, .0001,"Geometria (timing)", 3],
@@ -545,6 +547,7 @@ uniform float fb, mode, keyLo, keyHi, wipe, joyX, joyY;
 uniform float gain, lift, sat, hue, sharp, cdel, noise;
 uniform float tiltX, tiltY, fov;
 uniform float glSync, glJit, glRoll, glSmear, glChroma, glDrop, glRate, glAddr, glFreeze;
+uniform float noiseC, noiseW;
 uniform float bDir, gDir, bDirSpd, gDirSpd, aNega, aNegaY;
 uniform float bWarp, bTear, bRing, bRingF, bStreak, bFold, bRainbow;
 uniform float sClip, sHpf, sXcol, sBurst, sHan, sEcho, sEchoN, sGhost, sGhostD, sDbMode, sDbBit;
@@ -800,7 +803,12 @@ void main(){
     yy.yz = mat2(cos(b), sin(b), -sin(b), cos(b)) * yy.yz;
     outc = mix(outc, clamp(toRGB * yy, 0., 1.), sDirty);
   }
-  outc += (hash(uv*res) - .5) * noise;
+  {                                                                     // szum analogowy: ziarno rozciągnięte wzdłuż linii (ograniczone pasmo)
+    vec2 g = vec2(floor(uv.x * res.x / noiseW), floor(uv.y * res.y));
+    float n = hash(g) - .5;
+    outc += n * noise * (1. + 2. * step(.1, noise));                     // powyżej 0,1 szybko przechodzi w "śnieg"
+    if (noiseC > 0.) outc = clamp(toRGB * (toYUV * outc + vec3(0., hash(g + 17.31) - .5, hash(g + 41.7) - .5) * noiseC), 0., 1.);
+  }
   if (glFreeze > 0.) {                                                    // bufor: część bloków nie jest zapisywana (stoi)
     float tk = gTick(), k = 1. + floor(gh1(tk * 2.3) * 3.);
     vec2 bc = floor(uv * vec2(12., 9.) * k);
