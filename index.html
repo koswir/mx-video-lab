@@ -26,7 +26,7 @@
   .mac .mtg select { min-width:0; } .mac .mtg input { width:100%; box-sizing:border-box; min-width:0; }
   .obj.mac .row { grid-template-columns:84px 1fr 44px 16px; }
   body.ctl .obj.mac .row { grid-template-columns:70px 1fr 34px 12px; }
-  .mac .mname { width:110px; } .mac .mlearn.on { background:#d22; color:#fff; } .mac .mtg-h { color:#777; font-size:10px; } .scene.hit { background:#4c8; color:#000; }
+  .mac .mname { flex:1; min-width:0; width:auto; } .mac .obj-h button { white-space:nowrap; padding:2px 6px; } .mac .mlearn.on { background:#d22; color:#fff; } .mac .mtg-h { color:#777; font-size:10px; } .scene.hit { background:#4c8; color:#000; }
   #arm.on, #freezeBtn.on { background:#f80; color:#000; }
   #rec.on { background:#d22; color:#fff; } #ctlBtn.on, #outBtn.on { background:#2a6; color:#000; }
   #recLinks a { display:block; color:#8cf; margin:3px 0; word-break:break-all; }
@@ -69,6 +69,7 @@
   label.ck { display:inline-flex; gap:4px; align-items:center; color:#aaa; margin:2px 0; }
   #masters .scene { border-color:#555; }
   .obj label.ck { display:inline-flex; gap:4px; align-items:center; margin-right:10px; color:#aaa; }
+  h2.top { margin-top:4px; }
   h2 { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#888; margin:14px 0 4px; }
   h2 .grpReset { float:right; margin:-3px 0 0; padding:0 6px; font-size:10px; text-transform:none; letter-spacing:0; color:#888; }
   h2 .grpReset:hover { color:#fff; }
@@ -185,7 +186,7 @@
 
   /* C — nowoczesny, każda zakładka ma swój kolor */
   body[data-skin=nowy] { --bg:#0c0d10; --panel:#16171b; --card:#1d1f25; --line:#23252b; --fg:#e6e8ee; --dim:#8a8f9c; --lab:#cfd3dc;
-    --btn:#262930; --btnb:#2f333b; --field:#121318; --rad:7px; --acc:#5aa9ff; --accfg:#000; --tgt:#fff; --val:#cfd3dc;
+    --btn:#262930; --btnb:#2f333b; --field:#121318; --rad:5px; --acc:#5aa9ff; --accfg:#000; --tgt:#fff; --val:#cfd3dc;
     --vfont:ui-monospace, monospace; --font:"Inter", system-ui, sans-serif; --hd:none; --hdfg:#fff;
     --th:4px; --trad:2px; --trk:#2c2f37; --fill:var(--acc); --kw:12px; --kh:12px; --krad:50%; --knob:#fff;
     --ksh:0 0 0 3px color-mix(in srgb, var(--acc) 35%, transparent); }
@@ -194,7 +195,7 @@
   body[data-skin=nowy] #tabMacro { --acc:#ffc23d; } body[data-skin=nowy] #tabCrt { --acc:#7bd88f; }
   body[data-skin=nowy] h2 { text-transform:none; letter-spacing:0; font-size:12px; font-weight:600; border-left:3px solid var(--acc); padding-left:7px; }
   body[data-skin=nowy] .row span { background:#22252c; border-radius:4px; padding:0 3px; }
-  body[data-skin=nowy] button:not(.learn) { border-radius:12px; }
+  body[data-skin=nowy] button:not(.learn) { border-radius:5px; }
   body[data-skin=nowy] #ui > div { --fill:var(--acc); --ksh:0 0 0 3px color-mix(in srgb, var(--acc) 35%, transparent); }
 
   /* D — Panasonic beż */
@@ -218,30 +219,31 @@
   <div class="tabs"><button data-tab="tabMain" class="on">Mikser</button><button data-tab="tabGlitch">Glitch</button><button data-tab="tabCam">Kamera</button><button data-tab="tabClips">Klipy</button><button data-tab="tabShapes">Figury</button><button data-tab="tabMod">Mod</button><button data-tab="tabMacro">Makro</button><button data-tab="tabCrt">CRT</button></div>
   <div id="msg"></div>
   <div id="tabMain">
+  <h2 class="top">Wejście</h2>
   <div>
     <select id="src" title="Wejście miksera (zapisuje się w scenach całego obrazu)"><option value="gen">Wejście: figury</option><option value="clip">Wejście: klip / YouTube</option><option value="cam">Wejście: grabber / kamera</option><option value="black">Wejście: czarne</option></select>
     <button id="cam" title="Włącz grabber albo kamerę i ustaw je jako wejście">Kamera / grabber…</button>
     <select id="camDev" hidden title="Które urządzenie wideo jest grabberem"></select>
   </div>
+  <h2>Pętla</h2>
   <div>
     <button id="reset">Wyczyść pętlę</button><button class="learn" data-act="clear" title="MIDI learn">●</button>
+    <button id="freezeBtn">Freeze</button><button class="learn" data-act="freeze" title="MIDI learn">●</button>
     <button id="mixReset" title="Wszystkie parametry miksera do wartości domyślnych (bez wejścia, filmu, maski i CRT)">⟲ Reset miksera</button>
     <button id="undoBtn" title="Cofnij zmianę suwaków lub figur (Ctrl+Z / Cmd+Z)" disabled>↶</button><button id="redoBtn" title="Ponów (Ctrl+Shift+Z / Ctrl+Y)" disabled>↷</button>
-    <button id="freezeBtn">Freeze</button><button class="learn" data-act="freeze" title="MIDI learn">●</button>
-    <button id="rand" title="Losowe ustawienia miksera: kolor, ostrość, przesunięcie, zoom i wipe (klawisz M)">Losuj mikser</button><button class="learn" data-act="mixRand" title="MIDI learn">●</button>
-    <button id="genRand" title="Nowy losowy zestaw figur w generatorze (klawisz G)">Losuj figury</button><button class="learn" data-act="gen" title="MIDI learn">●</button>
-    <button id="wipeRand" title="Losowy kształt, miękkość, odwrócenie i środek wipe (klawisz W)">Losuj wipe</button><button class="learn" data-act="wipe" title="MIDI learn">●</button>
-    <button id="glitchRand2" title="Losowe 2–4 glitche w umiarkowanych ilościach (klawisz X)">Losuj glitche</button><button class="learn" data-act="glRand" title="MIDI learn">●</button>
-    <button id="allRand" title="Mikser, wipe, figury i glitche naraz (klawisz L)">🎲 Losuj wszystko</button><button class="learn" data-act="allRand" title="MIDI learn">●</button>
+  </div>
+  <h2>Losowanie</h2>
+  <div>
+    <button id="rand" title="Losowe ustawienia miksera: kolor, ostrość, przesunięcie, zoom i wipe (klawisz M)">Mikser</button><button class="learn" data-act="mixRand" title="MIDI learn">●</button>
+    <button id="genRand" title="Nowy losowy zestaw figur w generatorze (klawisz G)">Figury</button><button class="learn" data-act="gen" title="MIDI learn">●</button>
+    <button id="wipeRand" title="Losowy kształt, miękkość, odwrócenie i środek wipe (klawisz W)">Wipe</button><button class="learn" data-act="wipe" title="MIDI learn">●</button>
+    <button id="glitchRand2" title="Losowe 2–4 glitche w umiarkowanych ilościach (klawisz X)">Glitche</button><button class="learn" data-act="glRand" title="MIDI learn">●</button>
+    <button id="allRand" title="Mikser, wipe, figury i glitche naraz (klawisz L)">🎲 Wszystko</button><button class="learn" data-act="allRand" title="MIDI learn">●</button>
+  </div>
+  <h2>Wyjście i widok</h2>
+  <div>
     <button id="full">Pełny ekran</button>
     <button id="outBtn" title="Osobne okno z samym obrazem na drugi monitor / HDMI (klawisz O). Panel zostaje tutaj.">🖥 Wyjście na 2. monitor</button>
-    <button id="ctlBtn" title="Mały podgląd i wszystkie parametry naraz, bez przewijania (do pracy z obrazem na drugim monitorze)">Control layout</button>
-    <select id="skinSel" title="Skórka panelu"><option value="">Skórka: klasyczna</option><option value="rack">Skórka: rack studyjny</option><option value="fosfor">Skórka: fosfor / OSD</option><option value="nowy">Skórka: nowoczesna</option><option value="panasonic">Skórka: Panasonic beż</option></select>
-  </div>
-  <h2>Master</h2>
-  <div class="scenes" id="masters"></div>
-  <div class="note" style="margin-top:0">Master N odpala pole N we wszystkich zestawach z zaznaczonym „sync z masterem”. Pady MIDI: nuty 68–75.</div>
-  <div>
     <select id="ar" title="Proporcje obrazu (klawisz A)">
       <option value="4:3">Proporcje: 4:3 (czarne pasy po bokach)</option>
       <option value="16:9">Proporcje: 16:9 rozciągnięte (jak VLC)</option>
@@ -250,6 +252,13 @@
       <option value="fill">Proporcje: rozciągnij na cały ekran</option>
     </select>
   </div>
+  <div>
+    <button id="ctlBtn" title="Mały podgląd i wszystkie parametry naraz, bez przewijania (do pracy z obrazem na drugim monitorze)">Control layout</button>
+    <select id="skinSel" title="Skórka panelu"><option value="">Skórka: klasyczna</option><option value="rack">Skórka: rack studyjny</option><option value="fosfor">Skórka: fosfor / OSD</option><option value="nowy">Skórka: nowoczesna</option><option value="panasonic">Skórka: Panasonic beż</option></select>
+  </div>
+  <h2>Master</h2>
+  <div class="scenes" id="masters"></div>
+  <div class="note" style="margin-top:0">Master N odpala pole N we wszystkich zestawach z zaznaczonym „sync z masterem”. Pady MIDI: nuty 68–75.</div>
   <h2>Sceny (cały obraz)</h2>
   <div class="note" style="margin-top:0">Zapamiętują wszystkie suwaki (bez filmu i maski). Puste = zapis, pełne = przejście, Shift+klik = nadpisz, prawy klik = wyczyść. Morph to czas płynnego przejścia. Pady MIDI: nuty 60–67.</div>
   <div id="sceneSliders"></div>
@@ -347,7 +356,7 @@
   </div>
   <div id="tabMacro" hidden>
     <div class="note" style="margin-top:0">Makro rusza kilkoma suwakami naraz, każdym w jego własnym zakresie od–do. Wąski zakres daje 128 kroków MIDI na krótkim odcinku, więc sterowanie jest precyzyjne. <b>Learn</b>: ustaw stan początkowy, kliknij Learn, przestaw suwaki do stanu końcowego i kliknij Learn jeszcze raz.</div>
-    <div><button id="macStop" hidden>■ Zakończ learn</button><span class="note" id="macHint"></span></div>
+    <div><button id="macAdd" title="Dodaj makro (do 16)">+ Dodaj makro</button><button id="macStop" hidden>■ Zakończ learn</button><span class="note" id="macHint"></span></div>
     <div id="macSliders" hidden></div>
     <div id="macList"></div>
   </div>
@@ -515,7 +524,7 @@ const P = [
   ["modMorph","Morph [s]",          0, 10,  0,   .01,  "Sceny modulacji"],
   ["trMod",  "Transform",           0, 1,   0,   .001, "Sceny modulacji"],
   ["trModT", "Cel transformu",      0, 8,   0,   1,    "Sceny modulacji"],
-  ...Array.from({ length: 8 }, (_, i) => ["mac" + (i + 1), "Makro " + (i + 1), 0, 1, 0, .001, "Makro"]),
+  ...Array.from({ length: 16 }, (_, i) => ["mac" + (i + 1), "Makro " + (i + 1), 0, 1, 0, .001, "Makro"]),
 ];
 const V = {}; P.forEach(p => V[p[0]] = p[4]);
 let freeze = false;
@@ -2900,15 +2909,17 @@ refreshActMarks();
 // ---------------------------------------------------------------- makra
 // Makro (suwak 0…1, MIDI learn jak każdy suwak) ustawia swoje cele: każdy w zakresie od–do (w skali suwaka, więc
 // parametry logarytmiczne idą równo). Learn: stan przy wciśnięciu = „od”, stan przy zakończeniu = „do”.
-const MAC_N = 8, MAC_KEYS = Array.from({ length: MAC_N }, (_, i) => "mac" + (i + 1));
+const MAC_N = 16, MAC_KEYS = Array.from({ length: MAC_N }, (_, i) => "mac" + (i + 1));
 const MAC_OK = P.filter(p => !SCENE_EXCL.includes(p[0])).map(p => p[0]);
-let macros = Array.from({ length: MAC_N }, () => ({ name: "", tg: [] }));
+// Sloty makr 1–16 mają stałe numery (stałe przypisania MIDI); „+ Dodaj makro” włącza pierwszy wolny slot, „Usuń” go wyłącza.
+let macros = Array.from({ length: MAC_N }, (_, i) => ({ on: i < 2, name: "", tg: [] }));
 const cleanMacros = arr => Array.from({ length: MAC_N }, (_, i) => {
   const x = Array.isArray(arr) ? arr[i] : null;
-  return { name: String(x?.name || "").slice(0, 30),
+  const tg = (Array.isArray(x?.tg) ? x.tg : []);
+  return { on: x ? (x.on ?? (!!x.name || tg.length > 0 || i < 2)) : false, name: String(x?.name || "").slice(0, 30),
     tg: (Array.isArray(x?.tg) ? x.tg : []).filter(t => t && MAC_OK.includes(t.k) && isFinite(t.a) && isFinite(t.b)).slice(0, 24).map(t => ({ k: t.k, a: +t.a, b: +t.b })) };
 });
-try { macros = cleanMacros(JSON.parse(store.get("mxfbMacros") || "[]")); } catch (e) {}
+try { const st = store.get("mxfbMacros"); if (st) macros = cleanMacros(JSON.parse(st)); } catch (e) {}   // brak zapisu: 2 puste makra
 const saveMacros = () => store.set("mxfbMacros", JSON.stringify(macros));
 const macLast = MAC_KEYS.map(k => EV[k]);
 let macLearn = -1, macSnap = null;
@@ -2944,16 +2955,23 @@ function macLearnToggle(i) {
   }
   renderMacros();
 }
+const macAddBtn = document.getElementById("macAdd");
+macAddBtn.onclick = () => {
+  const i = macros.findIndex(m => !m.on); if (i < 0) { msg("Jest już 16 makr."); return; }
+  macros[i] = { on: true, name: "", tg: [] }; saveMacros(); renderMacros(); msg(`Dodano makro ${i + 1}.`);
+};
 macStop.onclick = () => { if (macLearn >= 0) macLearnToggle(macLearn); };
 function renderMacros() {
   macStop.hidden = macLearn < 0; macHint.textContent = macLearn >= 0 ? ` learn: makro ${macLearn + 1}` : "";
   for (const k of MAC_KEYS) inputs[k].inp.parentElement.remove();
   macListEl.textContent = "";
+  macAddBtn.disabled = macros.every(m => m.on);
   macros.forEach((mc, i) => {
+    if (!mc.on) return;
     const el = document.createElement("div"); el.className = "obj mac";
     el.innerHTML = `<div class="obj-h"><b>M${i + 1}</b> <input class="mname" placeholder="nazwa makra" maxlength="30">
       <button class="mlearn${macLearn === i ? " on" : ""}" title="Learn: stan teraz = od, stan po przestawieniu suwaków = do">${macLearn === i ? "■ Learn" : "● Learn"}</button>
-      <button class="mclr" title="Usuń wszystkie cele tego makra">✕</button></div><div class="mrow"></div>
+      <button class="mclr" title="Usuń wszystkie cele tego makra">wyczyść</button><button class="mdel" title="Usuń makro">✕</button></div><div class="mrow"></div>
       ${mc.tg.length ? `<div class="mtg mtg-h"><span>parametr</span><span>od</span><span>do</span><span></span></div>` : ""}
       ${mc.tg.map((t, j) => `<div class="mtg"><select data-j="${j}">${macOpts}</select><input type="number" step="any" data-j="${j}" data-e="a" value="${macFmt(t.k, t.a)}" title="Wartość przy makrze = 0"><input type="number" step="any" data-j="${j}" data-e="b" value="${macFmt(t.k, t.b)}" title="Wartość przy makrze = 1"><button data-x="${j}" title="Usuń cel">×</button></div>`).join("")}
       <button class="madd" title="Dodaj cel: od = do = obecna wartość, potem wpisz zakres">+ parametr</button>`;
@@ -2962,6 +2980,11 @@ function renderMacros() {
     const nm = el.querySelector(".mname"); nm.value = mc.name;
     nm.oninput = () => { mc.name = nm.value; row.querySelector("label").textContent = mc.name || `Makro ${i + 1}`; saveMacros(); };
     el.querySelector(".mlearn").onclick = () => macLearnToggle(i);
+    el.querySelector(".mdel").onclick = () => {
+      if (mc.tg.length && !confirm(`Usunąć makro ${i + 1}${mc.name ? " „" + mc.name + "”" : ""} razem z celami?`)) return;
+      if (macLearn === i) { macLearn = -1; macSnap = null; }
+      macros[i] = { on: false, name: "", tg: [] }; setParam(MAC_KEYS[i], 0); macLast[i] = EV[MAC_KEYS[i]] = 0; saveMacros(); renderMacros();
+    };
     el.querySelector(".mclr").onclick = () => { if (mc.tg.length && !confirm(`Usunąć wszystkie cele makra ${i + 1}?`)) return; mc.tg = []; saveMacros(); renderMacros(); };
     el.querySelectorAll("select").forEach(sel => { const t = mc.tg[+sel.dataset.j]; sel.value = t.k;
       sel.onchange = () => { t.k = sel.value; t.a = t.b = V[t.k]; saveMacros(); renderMacros(); }; });
@@ -2990,7 +3013,7 @@ function setSkin(v) {
   if (typeof ctlPaginate === "function") setTimeout(ctlPaginate, 50);
 }
 skinSel.onchange = () => setSkin(skinSel.value);
-setSkin(["rack", "fosfor", "nowy", "panasonic"].includes(store.get("mxfbSkin")) ? store.get("mxfbSkin") : "");
+{ const sk = store.get("mxfbSkin"); setSkin(sk === null ? "nowy" : ["rack", "fosfor", "nowy", "panasonic"].includes(sk) ? sk : ""); }   // domyślnie nowoczesna
 
 // ---------------------------------------------------------------- precyzyjne suwaki
 // Ctrl (albo Alt) + przeciąganie: 10× dokładniej, Shift: 50× dokładniej (ruch względny, suwak nie skacze pod kursor).

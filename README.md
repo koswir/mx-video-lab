@@ -60,7 +60,13 @@ Suwak **Tryb**: mix, luma key, wipe, odwrócony luma key, chroma key.
   **Losuj wipe** (klawisz `W` albo pad MIDI) losuje kształt, miękkość, odwrócenie i środek, i przełącza
   na tryb wipe. „Losuj mikser” też zawsze losuje wipe, ale trybu nie zmienia.
 
-### Przyciski losowania (strona główna)
+### Strona główna
+
+Góra zakładki Mikser jest podzielona na sekcje: **Wejście** (źródło, grabber), **Pętla** (wyczyść, freeze,
+reset miksera, cofnij/ponów), **Losowanie**, **Wyjście i widok** (pełny ekran, 2. monitor, proporcje, Control layout,
+skórka), dalej Master i sceny.
+
+### Przyciski losowania (sekcja Losowanie)
 
 - **Losuj mikser** (klawisz `M`): kolor, ostrość, opóźnienie chromy, przesunięcie, zoom, joystick i wipe.
 - **Losuj figury** (`G`), **Losuj wipe** (`W`), **Losuj glitche** (`X`).
@@ -339,7 +345,7 @@ Wszystko da się modulować LFO albo audio. Przy wysokim feedbacku zacznij od ma
 
 ### Skórki
 
-Lista **Skórka** pod przyciskiem Control layout zmienia wygląd panelu (w zwykłym widoku i w Control layout).
+Domyślna skórka to **nowoczesna**. Lista **Skórka** pod przyciskiem Control layout zmienia wygląd panelu (w zwykłym widoku i w Control layout).
 Wybór zapamiętuje przeglądarka.
 
 - **klasyczna**: dotychczasowy wygląd.
@@ -385,7 +391,8 @@ a suwak Transform wraca na 0, więc obraz nie skacze. Dalsze ruszanie suwakiem p
 
 ### Makra (zakładka Makro)
 
-8 makr. Każde to suwak 0…1 (z MIDI learn ● jak każdy suwak), który ustawia swoje cele, każdy w zakresie **od–do**.
+Na start są 2 makra; **+ Dodaj makro** dodaje kolejne (do 16), **✕** usuwa makro, a **wyczyść** usuwa tylko jego cele.
+Numery makr są stałe, więc przypisania MIDI nie przeskakują po usunięciu innego makra. Każde makro to suwak 0…1 (z MIDI learn ● jak każdy suwak), który ustawia swoje cele, każdy w zakresie **od–do**.
 Wąski zakres daje 128 kroków MIDI na krótkim odcinku, np. feedback 0,90–0,95, więc sterowanie jest precyzyjne.
 Jedno makro może też ruszać kilkoma parametrami naraz, każdym w innym kierunku. Zakres idzie w skali suwaka,
 więc parametry logarytmiczne zmieniają się równo.
@@ -395,7 +402,7 @@ więc parametry logarytmiczne zmieniają się równo.
   feedback na 0,95 i wzmocnienie na 1,20. Klikasz ■ Learn. Makro ma teraz dwa cele: feedback 0,90→0,95 i wzmocnienie
   1,03→1,20. Makro na 0 = stan spokojny, na 1 = mocny efekt, w połowie = pół drogi. Suwaki, których nie ruszałeś,
   do makra nie trafiają.
-- **+ parametr** dodaje cel ręcznie, a od/do wpisujesz w polach liczbowych. × usuwa cel, ✕ czyści makro.
+- **+ parametr** dodaje cel ręcznie, a od/do wpisujesz w polach liczbowych. × usuwa cel.
 - Makra przesuwają suwaki (widać to i działa z cofaniem). Same makra nie zapisują się w scenach, ale ich
   ustawienia zapisują się w przeglądarce i w projekcie. Makra można też modulować LFO/audio.
 
