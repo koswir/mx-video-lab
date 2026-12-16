@@ -3062,12 +3062,12 @@ setInterval(() => { if (document.body.dataset.skin) document.querySelectorAll("#
 const skinSel = document.getElementById("skinSel");
 function setSkin(v) {
   if (v) document.body.dataset.skin = v; else delete document.body.dataset.skin;
-  skinSel.value = v; store.set("mxfbSkin", v);
+  skinSel.value = v; store.set("mxfbSkin2", v);
   document.querySelectorAll("#ui input[type=range]").forEach(rangeP);
   if (typeof ctlPaginate === "function") setTimeout(ctlPaginate, 50);
 }
 skinSel.onchange = () => setSkin(skinSel.value);
-{ const sk = store.get("mxfbSkin"); setSkin(sk === null ? "nowy" : ["rack", "fosfor", "nowy", "panasonic", "swinki"].includes(sk) ? sk : ""); }   // domyślnie nowoczesna
+{ const sk = store.get("mxfbSkin2"); setSkin(sk === null ? "swinki" : ["rack", "fosfor", "nowy", "panasonic", "swinki"].includes(sk) ? sk : ""); }   // domyślnie świnki morskie (nowy klucz: każdy raz dostaje nową domyślną)
 
 // ---------------------------------------------------------------- precyzyjne suwaki
 // Ctrl (albo Alt) + przeciąganie: 10× dokładniej, Shift: 50× dokładniej (ruch względny, suwak nie skacze pod kursor).

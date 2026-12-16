@@ -63,7 +63,7 @@ teraz między tymi stanami. Wąski zakres (np. feedback 0,90–0,95) daje 128 kr
 - **Control layout**: mały podgląd i wszystkie parametry naraz, bez przewijania. Strona 2 to figury: przyciski, sceny
   i zestawy figur pod podglądem, a karty figur w siatce obok.
   **Wyjście na 2. monitor** (`O`): osobne okno z samym obrazem na projektor albo HDMI.
-- **Skórka** (Wyjście i widok): nowoczesna (domyślna), rack studyjny, fosfor / OSD, Panasonic beż, świnki morskie, klasyczna.
+- **Skórka** (Wyjście i widok): świnki morskie (domyślna), nowoczesna, rack studyjny, fosfor / OSD, Panasonic beż, klasyczna.
 - **Nagrywaj** (`N`): zapis obrazu do pliku wideo.
 - **Projekt → plik** zapisuje wszystko (suwaki, sceny, figury, modulację, makra, mapę MIDI); **Wczytaj z pliku** przywraca.
 
@@ -444,7 +444,7 @@ Wszystko da się modulować LFO albo audio. Przy wysokim feedbacku zacznij od ma
 
 ### Skórki
 
-Domyślna skórka to **nowoczesna**. Lista **Skórka** pod przyciskiem Control layout zmienia wygląd panelu (w zwykłym widoku i w Control layout).
+Domyślna skórka to **świnki morskie 🐹**. Lista **Skórka** pod przyciskiem Control layout zmienia wygląd panelu (w zwykłym widoku i w Control layout).
 Wybór zapamiętuje przeglądarka.
 
 - **klasyczna**: dotychczasowy wygląd.
