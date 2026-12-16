@@ -444,7 +444,7 @@ Wszystko da się modulować LFO albo audio. Przy wysokim feedbacku zacznij od ma
 
 ### Skórki
 
-Domyślna skórka to **nowoczesna**. Lista **Skórka** pod przyciskiem Control layout zmienia wygląd panelu (w zwykłym widoku i w Control layout).
+Domyślna skórka to **nowoczesna**. Wybrana skórka zapamiętuje się w przeglądarce, więc każdy ma swoją i po odświeżeniu strony zostaje. Lista **Skórka** pod przyciskiem Control layout zmienia wygląd panelu (w zwykłym widoku i w Control layout).
 Wybór zapamiętuje przeglądarka.
 
 - **klasyczna**: dotychczasowy wygląd.

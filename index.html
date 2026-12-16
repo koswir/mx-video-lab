@@ -3067,7 +3067,7 @@ function setSkin(v, save = true) {
   if (typeof ctlPaginate === "function") setTimeout(ctlPaginate, 50);
 }
 skinSel.onchange = () => setSkin(skinSel.value);
-{ const sk = store.get("mxfbSkin3"); setSkin(sk === null ? "nowy" : ["rack", "fosfor", "nowy", "panasonic", "swinki"].includes(sk) ? sk : "", false); }   // domyślnie nowoczesna; zapis tylko po wyborze z listy
+{ const sk = store.get("mxfbSkin3") ?? store.get("mxfbSkin"); setSkin(sk === null ? "nowy" : ["rack", "fosfor", "nowy", "panasonic", "swinki"].includes(sk) ? sk : "", false); }   // domyślnie nowoczesna; zapis tylko po wyborze z listy
 
 // ---------------------------------------------------------------- precyzyjne suwaki
 // Ctrl (albo Alt) + przeciąganie: 10× dokładniej, Shift: 50× dokładniej (ruch względny, suwak nie skacze pod kursor).
