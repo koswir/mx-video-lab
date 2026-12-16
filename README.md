@@ -452,7 +452,7 @@ Wybór zapamiętuje przeglądarka.
 - **fosfor / OSD**: zielony monitor, czcionka o stałej szerokości, paski z bloków jak menu ekranowe miksera z lat 80.
 - **nowoczesna**: ciemne karty, każda zakładka ma swój kolor (mikser niebieski, glitch różowy, kamera turkusowa, mod fioletowy, makro żółty).
 - **Panasonic beż**: beżowy panel jak obudowa WJ-MX10, wartości w zielonkawych okienkach jak wyświetlacz LCD, przyciski jak klawisze.
-- **świnki morskie 🐹**: pastelowa i kolorowa jak dla dzieci, świnki zamiast gałek suwaków, przy nagłówkach i we wzorze tła,
+- **świnki morskie 🐹**: pastelowa i kolorowa jak dla dzieci, świnki zamiast gałek suwaków (w prawej połowie suwaka świnka patrzy w prawo), przy nagłówkach i we wzorze tła,
   tęczowe wypełnienie suwaków, kolorowe zaokrąglone przyciski.
 
 ### Wpisywanie wartości z klawiatury

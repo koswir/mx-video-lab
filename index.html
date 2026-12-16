@@ -226,7 +226,7 @@
     --btn:#fff3a8; --btnb:#ffcf3a; --field:#ffffff; --rad:14px; --acc:#ff5fa8; --accfg:#fff; --tgt:#2fb8ff; --val:#6a2fbf; --msg:#d6336c; --mod:#1c8ad1;
     --vfont:"Comic Sans MS", "Chalkboard SE", "Comic Neue", ui-rounded, system-ui, sans-serif; --font:"Comic Sans MS", "Chalkboard SE", "Comic Neue", ui-rounded, system-ui, sans-serif;
     --hd:none; --hdfg:#ff3d93; --th:9px; --trad:5px; --trk:#ffe0ef; --fill:#ff8fc3;
-    --kw:30px; --kh:22px; --krad:0; --knob:var(--pig) center / contain no-repeat; }
+    --kw:30px; --kh:22px; --krad:0; --knob:var(--pig) center / contain no-repeat; --pigR:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 28'><g transform='translate(40 0) scale(-1 1)'><ellipse cx='21' cy='15.5' rx='17' ry='11' fill='%23d9853b'/><ellipse cx='29' cy='13' rx='7' ry='6' fill='%23fff'/><ellipse cx='9.5' cy='15' rx='7.5' ry='8' fill='%23fff'/><ellipse cx='12' cy='7' rx='3.6' ry='2.6' fill='%23f2a7b8' stroke='%23c0663a' stroke-width='.6'/><circle cx='7.2' cy='12.6' r='1.9' fill='%23222'/><circle cx='6.6' cy='12' r='.65' fill='%23fff'/><ellipse cx='2.9' cy='16.3' rx='1.5' ry='1.1' fill='%23f27d9b'/><path d='M2.6 18.2 q1.6 1.8 3.4 .2' stroke='%23553' fill='none' stroke-width='.7'/><circle cx='11.5' cy='17.5' r='2.2' fill='%23ffb3c6' opacity='.8'/><ellipse cx='12' cy='26' rx='3' ry='1.6' fill='%23f2a7b8'/><ellipse cx='28' cy='26' rx='3' ry='1.6' fill='%23f2a7b8'/></g></svg>"); }
   body[data-skin=swinki] #ui { background-color:#fff7e8;
     background-image:var(--pigbg), radial-gradient(#ffd6e8 2px, #0000 2.6px), radial-gradient(#d3efff 2px, #0000 2.6px), radial-gradient(#e4ffd6 2px, #0000 2.6px);
     background-size:150px 120px, 42px 42px, 42px 42px, 42px 42px; background-position:0 0, 0 0, 14px 14px, 28px 28px; border-left:4px solid #ff8fc3; }
@@ -238,6 +238,9 @@
   body[data-skin=swinki] input[type=range]::-moz-range-progress { background:linear-gradient(90deg, #ff6fae, #ffb347, #ffe066, #6be38a, #5ec8ff, #b38bff); }
   body[data-skin=swinki] input[type=range] { height:24px; }
   body[data-skin=swinki] input[type=range]::-webkit-slider-thumb { filter:drop-shadow(0 1px 1px #0004); }
+  /* suwak po prawej stronie: świnka odwraca się mordką w prawo */
+  body[data-skin=swinki] input[type=range][data-r]::-webkit-slider-thumb { background:var(--pigR) center / contain no-repeat; }
+  body[data-skin=swinki] input[type=range][data-r]::-moz-range-thumb { background:var(--pigR) center / contain no-repeat; }
   body[data-skin=swinki] h1 { color:#ff3d93; font-size:15px; }
   body[data-skin=swinki] h1::before { content:""; display:inline-block; width:34px; height:24px; vertical-align:-6px; margin-right:6px; background:var(--pig) center / contain no-repeat; }
   body[data-skin=swinki] h2 { text-transform:none; letter-spacing:0; font-size:13px; font-weight:700; background:#ffffffcc; border:2px dashed #ffb3d1;
@@ -612,7 +615,7 @@ for (const [k, lab, mn, mx, d, st, g, curve] of P) {
   const row = document.createElement("div"); row.className = "row";
   row.innerHTML = `<label>${lab}</label><input type=range min=${imn} max=${imx} step=${ist} value=${toPos(d)} title="Dwuklik: wartość domyślna"><span></span><button class=learn title="MIDI learn">●</button>`;
   const inp = row.querySelector("input"), out = row.querySelector("span");
-  const upd = () => { V[k] = toVal(+inp.value); inp.style.setProperty("--p", ((+inp.value - imn) / (imx - imn) * 100).toFixed(2) + "%"); out.textContent = FMT[k] ? FMT[k](V[k]) : V[k].toFixed(dec); };
+  const upd = () => { V[k] = toVal(+inp.value); { const pc = (+inp.value - imn) / (imx - imn) * 100; inp.style.setProperty("--p", pc.toFixed(2) + "%"); inp.toggleAttribute("data-r", pc > 50); } out.textContent = FMT[k] ? FMT[k](V[k]) : V[k].toFixed(dec); };
   inp.oninput = () => { upd(); HOOK[k]?.(); delete morphK[k]; }; upd();
   inp.ondblclick = () => { inp.value = toPos(d); upd(); HOOK[k]?.(); };
   row.querySelector(".learn").onclick = e => startLearn(k, e.target);
@@ -3053,7 +3056,7 @@ renderMacros();
 
 // ---------------------------------------------------------------- skórki
 // Wypełnienie suwaków (--p) dla suwaków spoza tabeli P (modulacja, figury): po każdej zmianie i okresowo dla nowo narysowanych.
-const rangeP = r => r.style.setProperty("--p", ((+r.value - +r.min) / ((+r.max - +r.min) || 1) * 100).toFixed(2) + "%");
+const rangeP = r => { const pc = (+r.value - +r.min) / ((+r.max - +r.min) || 1) * 100; r.style.setProperty("--p", pc.toFixed(2) + "%"); r.toggleAttribute("data-r", pc > 50); };
 document.addEventListener("input", e => { if (e.target.type === "range") rangeP(e.target); }, true);
 setInterval(() => { if (document.body.dataset.skin) document.querySelectorAll("#ui input[type=range]:not([style*='--p'])").forEach(rangeP); }, 700);
 const skinSel = document.getElementById("skinSel");
