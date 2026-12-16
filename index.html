@@ -219,6 +219,44 @@
   body[data-skin=panasonic] .row span { background:#b7c39a; border:1px solid #7d8766; box-shadow:inset 0 1px 2px #5c6449; border-radius:2px; padding:0 3px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   body[data-skin=panasonic] button:not(.learn):not(.grpReset), body[data-skin=panasonic] .scene { box-shadow:0 2px 0 #8d887b; }
   body[data-skin=panasonic] #rec.on { background:#d8402f; color:#fff; }
+
+  /* E — świnki morskie: pastelowa, kolorowa, dla dzieci */
+  body[data-skin=swinki] { color-scheme:light; --pig:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 28'><ellipse cx='21' cy='15.5' rx='17' ry='11' fill='%23d9853b'/><ellipse cx='29' cy='13' rx='7' ry='6' fill='%23fff'/><ellipse cx='9.5' cy='15' rx='7.5' ry='8' fill='%23fff'/><ellipse cx='12' cy='7' rx='3.6' ry='2.6' fill='%23f2a7b8' stroke='%23c0663a' stroke-width='.6'/><circle cx='7.2' cy='12.6' r='1.9' fill='%23222'/><circle cx='6.6' cy='12' r='.65' fill='%23fff'/><ellipse cx='2.9' cy='16.3' rx='1.5' ry='1.1' fill='%23f27d9b'/><path d='M2.6 18.2 q1.6 1.8 3.4 .2' stroke='%23553' fill='none' stroke-width='.7'/><circle cx='11.5' cy='17.5' r='2.2' fill='%23ffb3c6' opacity='.8'/><ellipse cx='12' cy='26' rx='3' ry='1.6' fill='%23f2a7b8'/><ellipse cx='28' cy='26' rx='3' ry='1.6' fill='%23f2a7b8'/></svg>");
+    --bg:#2a1a33; --panel:#fff7e8; --card:#ffffff; --line:#ffc2d9; --fg:#4a2c5a; --dim:#9a7aa8; --lab:#5b3470;
+    --btn:#fff3a8; --btnb:#ffcf3a; --field:#ffffff; --rad:14px; --acc:#ff5fa8; --accfg:#fff; --tgt:#2fb8ff; --val:#6a2fbf; --msg:#d6336c; --mod:#1c8ad1;
+    --vfont:"Comic Sans MS", "Chalkboard SE", "Comic Neue", ui-rounded, system-ui, sans-serif; --font:"Comic Sans MS", "Chalkboard SE", "Comic Neue", ui-rounded, system-ui, sans-serif;
+    --hd:none; --hdfg:#ff3d93; --th:9px; --trad:5px; --trk:#ffe0ef; --fill:#ff8fc3;
+    --kw:30px; --kh:22px; --krad:0; --knob:var(--pig) center / contain no-repeat; }
+  body[data-skin=swinki] #ui { background-color:#fff7e8;
+    background-image:var(--pigbg), radial-gradient(#ffd6e8 2px, #0000 2.6px), radial-gradient(#d3efff 2px, #0000 2.6px), radial-gradient(#e4ffd6 2px, #0000 2.6px);
+    background-size:150px 120px, 42px 42px, 42px 42px, 42px 42px; background-position:0 0, 0 0, 14px 14px, 28px 28px; border-left:4px solid #ff8fc3; }
+  body[data-skin=swinki] { --pigbg:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='150' height='120' viewBox='0 0 150 120'><g opacity='.2' transform='translate(12 14) rotate(-8) scale(1.3)'><ellipse cx='21' cy='15.5' rx='17' ry='11' fill='%23d9853b'/><ellipse cx='29' cy='13' rx='7' ry='6' fill='%23fff'/><ellipse cx='9.5' cy='15' rx='7.5' ry='8' fill='%23fff'/><ellipse cx='12' cy='7' rx='3.6' ry='2.6' fill='%23f2a7b8' stroke='%23c0663a' stroke-width='.6'/><circle cx='7.2' cy='12.6' r='1.9' fill='%23222'/><circle cx='6.6' cy='12' r='.65' fill='%23fff'/><ellipse cx='2.9' cy='16.3' rx='1.5' ry='1.1' fill='%23f27d9b'/><path d='M2.6 18.2 q1.6 1.8 3.4 .2' stroke='%23553' fill='none' stroke-width='.7'/><circle cx='11.5' cy='17.5' r='2.2' fill='%23ffb3c6' opacity='.8'/><ellipse cx='12' cy='26' rx='3' ry='1.6' fill='%23f2a7b8'/><ellipse cx='28' cy='26' rx='3' ry='1.6' fill='%23f2a7b8'/></g><g opacity='.2' transform='translate(138 66) rotate(10) scale(-1.1 1.1)'><ellipse cx='21' cy='15.5' rx='17' ry='11' fill='%23d9853b'/><ellipse cx='29' cy='13' rx='7' ry='6' fill='%23fff'/><ellipse cx='9.5' cy='15' rx='7.5' ry='8' fill='%23fff'/><ellipse cx='12' cy='7' rx='3.6' ry='2.6' fill='%23f2a7b8' stroke='%23c0663a' stroke-width='.6'/><circle cx='7.2' cy='12.6' r='1.9' fill='%23222'/><circle cx='6.6' cy='12' r='.65' fill='%23fff'/><ellipse cx='2.9' cy='16.3' rx='1.5' ry='1.1' fill='%23f27d9b'/><path d='M2.6 18.2 q1.6 1.8 3.4 .2' stroke='%23553' fill='none' stroke-width='.7'/><circle cx='11.5' cy='17.5' r='2.2' fill='%23ffb3c6' opacity='.8'/><ellipse cx='12' cy='26' rx='3' ry='1.6' fill='%23f2a7b8'/><ellipse cx='28' cy='26' rx='3' ry='1.6' fill='%23f2a7b8'/></g></svg>"); }
+  body[data-skin=swinki] #masters .scene { border-color:#ff8fc3; }
+  body[data-skin=swinki] input[type=range]::-webkit-slider-runnable-track {
+    background:linear-gradient(90deg, #0000 0 var(--p, 0%), #ffe0ef var(--p, 0%)), linear-gradient(90deg, #ff6fae, #ffb347, #ffe066, #6be38a, #5ec8ff, #b38bff);
+    border:1px solid #ffb3d1; }
+  body[data-skin=swinki] input[type=range]::-moz-range-progress { background:linear-gradient(90deg, #ff6fae, #ffb347, #ffe066, #6be38a, #5ec8ff, #b38bff); }
+  body[data-skin=swinki] input[type=range] { height:24px; }
+  body[data-skin=swinki] input[type=range]::-webkit-slider-thumb { filter:drop-shadow(0 1px 1px #0004); }
+  body[data-skin=swinki] h1 { color:#ff3d93; font-size:15px; }
+  body[data-skin=swinki] h1::before { content:""; display:inline-block; width:34px; height:24px; vertical-align:-6px; margin-right:6px; background:var(--pig) center / contain no-repeat; }
+  body[data-skin=swinki] h2 { text-transform:none; letter-spacing:0; font-size:13px; font-weight:700; background:#ffffffcc; border:2px dashed #ffb3d1;
+    border-radius:14px; padding:2px 8px; }
+  body[data-skin=swinki] h2::before { content:""; display:inline-block; width:22px; height:15px; vertical-align:-3px; margin-right:5px; background:var(--pig) center / contain no-repeat; }
+  body[data-skin=swinki] button:not(.learn) { border-width:2px; font-weight:700; box-shadow:0 2px 0 #0002; }
+  body[data-skin=swinki] button:not(.learn):nth-of-type(5n+1) { background:#ffd1e6; border-color:#ff8fc3; }
+  body[data-skin=swinki] button:not(.learn):nth-of-type(5n+2) { background:#fff3a8; border-color:#ffcf3a; }
+  body[data-skin=swinki] button:not(.learn):nth-of-type(5n+3) { background:#cdf5d6; border-color:#6bd58a; }
+  body[data-skin=swinki] button:not(.learn):nth-of-type(5n+4) { background:#d3efff; border-color:#5ec8ff; }
+  body[data-skin=swinki] button:not(.learn):nth-of-type(5n+5) { background:#e7dcff; border-color:#b38bff; }
+  body[data-skin=swinki] .tabs button.on { background:#ff5fa8; color:#fff; border-color:#ff5fa8; }
+  body[data-skin=swinki] .row span { background:#fff; border:2px solid #e7dcff; border-radius:10px; padding:0 4px; font-weight:700; }
+  body[data-skin=swinki] .obj, body[data-skin=swinki] .li { border-width:2px; border-radius:16px; }
+  body[data-skin=swinki] .scene.cur { background:#ff5fa8; }
+  body[data-skin=swinki] .learn { color:#ffb3d1; } body[data-skin=swinki] .learn.mapped { color:#ff5fa8; }
+  body[data-skin=swinki].ctl input[type=range] { height:18px; }
+  body[data-skin=swinki].ctl #tabClips > h2:first-of-type::before { display:block; width:auto; height:auto; background:none; margin:6px 0 1px; }
+  body[data-skin=swinki].ctl { --kw:22px; --kh:16px; } body[data-skin=swinki].ctl h2 { font-size:11px; padding:1px 6px; }
 </style>
 </head>
 <body>
@@ -264,7 +302,7 @@
   </div>
   <div>
     <button id="ctlBtn" title="Mały podgląd i wszystkie parametry naraz, bez przewijania (do pracy z obrazem na drugim monitorze)">Control layout</button>
-    <select id="skinSel" title="Skórka panelu"><option value="">Skórka: klasyczna</option><option value="rack">Skórka: rack studyjny</option><option value="fosfor">Skórka: fosfor / OSD</option><option value="nowy">Skórka: nowoczesna</option><option value="panasonic">Skórka: Panasonic beż</option></select>
+    <select id="skinSel" title="Skórka panelu"><option value="">Skórka: klasyczna</option><option value="rack">Skórka: rack studyjny</option><option value="fosfor">Skórka: fosfor / OSD</option><option value="nowy">Skórka: nowoczesna</option><option value="panasonic">Skórka: Panasonic beż</option><option value="swinki">Skórka: świnki morskie 🐹</option></select>
   </div>
   <h2>Master</h2>
   <div class="scenes" id="masters"></div>
@@ -3026,7 +3064,7 @@ function setSkin(v) {
   if (typeof ctlPaginate === "function") setTimeout(ctlPaginate, 50);
 }
 skinSel.onchange = () => setSkin(skinSel.value);
-{ const sk = store.get("mxfbSkin"); setSkin(sk === null ? "nowy" : ["rack", "fosfor", "nowy", "panasonic"].includes(sk) ? sk : ""); }   // domyślnie nowoczesna
+{ const sk = store.get("mxfbSkin"); setSkin(sk === null ? "nowy" : ["rack", "fosfor", "nowy", "panasonic", "swinki"].includes(sk) ? sk : ""); }   // domyślnie nowoczesna
 
 // ---------------------------------------------------------------- precyzyjne suwaki
 // Ctrl (albo Alt) + przeciąganie: 10× dokładniej, Shift: 50× dokładniej (ruch względny, suwak nie skacze pod kursor).

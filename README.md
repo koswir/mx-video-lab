@@ -63,7 +63,7 @@ teraz między tymi stanami. Wąski zakres (np. feedback 0,90–0,95) daje 128 kr
 - **Control layout**: mały podgląd i wszystkie parametry naraz, bez przewijania. Strona 2 to figury: przyciski, sceny
   i zestawy figur pod podglądem, a karty figur w siatce obok.
   **Wyjście na 2. monitor** (`O`): osobne okno z samym obrazem na projektor albo HDMI.
-- **Skórka** (Wyjście i widok): nowoczesna (domyślna), rack studyjny, fosfor / OSD, Panasonic beż, klasyczna.
+- **Skórka** (Wyjście i widok): nowoczesna (domyślna), rack studyjny, fosfor / OSD, Panasonic beż, świnki morskie, klasyczna.
 - **Nagrywaj** (`N`): zapis obrazu do pliku wideo.
 - **Projekt → plik** zapisuje wszystko (suwaki, sceny, figury, modulację, makra, mapę MIDI); **Wczytaj z pliku** przywraca.
 
@@ -452,6 +452,8 @@ Wybór zapamiętuje przeglądarka.
 - **fosfor / OSD**: zielony monitor, czcionka o stałej szerokości, paski z bloków jak menu ekranowe miksera z lat 80.
 - **nowoczesna**: ciemne karty, każda zakładka ma swój kolor (mikser niebieski, glitch różowy, kamera turkusowa, mod fioletowy, makro żółty).
 - **Panasonic beż**: beżowy panel jak obudowa WJ-MX10, wartości w zielonkawych okienkach jak wyświetlacz LCD, przyciski jak klawisze.
+- **świnki morskie 🐹**: pastelowa i kolorowa jak dla dzieci, świnki zamiast gałek suwaków, przy nagłówkach i we wzorze tła,
+  tęczowe wypełnienie suwaków, kolorowe zaokrąglone przyciski.
 
 ### Wpisywanie wartości z klawiatury
 
