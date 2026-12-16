@@ -3060,14 +3060,14 @@ const rangeP = r => { const pc = (+r.value - +r.min) / ((+r.max - +r.min) || 1) 
 document.addEventListener("input", e => { if (e.target.type === "range") rangeP(e.target); }, true);
 setInterval(() => { if (document.body.dataset.skin) document.querySelectorAll("#ui input[type=range]:not([style*='--p'])").forEach(rangeP); }, 700);
 const skinSel = document.getElementById("skinSel");
-function setSkin(v) {
+function setSkin(v, save = true) {
   if (v) document.body.dataset.skin = v; else delete document.body.dataset.skin;
-  skinSel.value = v; store.set("mxfbSkin2", v);
+  skinSel.value = v; if (save) store.set("mxfbSkin3", v);
   document.querySelectorAll("#ui input[type=range]").forEach(rangeP);
   if (typeof ctlPaginate === "function") setTimeout(ctlPaginate, 50);
 }
 skinSel.onchange = () => setSkin(skinSel.value);
-{ const sk = store.get("mxfbSkin2"); setSkin(sk === null ? "swinki" : ["rack", "fosfor", "nowy", "panasonic", "swinki"].includes(sk) ? sk : ""); }   // domyślnie świnki morskie (nowy klucz: każdy raz dostaje nową domyślną)
+{ const sk = store.get("mxfbSkin3"); setSkin(sk === null ? "nowy" : ["rack", "fosfor", "nowy", "panasonic", "swinki"].includes(sk) ? sk : "", false); }   // domyślnie nowoczesna; zapis tylko po wyborze z listy
 
 // ---------------------------------------------------------------- precyzyjne suwaki
 // Ctrl (albo Alt) + przeciąganie: 10× dokładniej, Shift: 50× dokładniej (ruch względny, suwak nie skacze pod kursor).
